@@ -1,23 +1,45 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { useUI } from '../../store/store'
+import { prefersReducedMotion } from '../../utils/motion'
+
+/** per-tab marker: the curtain plays once per visit, not on every reload */
+const SEEN_KEY = 'thridoy:intro-seen'
+const introSeen = () => {
+  try {
+    return sessionStorage.getItem(SEEN_KEY) === '1'
+  } catch {
+    return false // storage blocked — just play the intro
+  }
+}
+const markIntroSeen = () => {
+  try {
+    sessionStorage.setItem(SEEN_KEY, '1')
+  } catch {
+    /* storage blocked — nothing to remember */
+  }
+}
 
 /**
  * Boot curtain: full-void overlay with an oversized numeric counter and a
  * minimal progress bar. When it completes, the counter glides away, the
  * curtain panels slide up, and the Hero camera entrance is triggered by
- * flipping `ready` in the global store.
+ * flipping `ready` in the global store (~1s in). Skipped entirely on repeat
+ * loads in the same tab and for visitors who prefer reduced motion.
  */
 export default function Preloader() {
   const setReady = useUI((s) => s.setReady)
   const rootRef = useRef<HTMLDivElement>(null)
   const counterRef = useRef<HTMLSpanElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
-  const [gone, setGone] = useState(false)
+  const [gone, setGone] = useState(() => introSeen() || prefersReducedMotion())
 
   useEffect(() => {
     const root = rootRef.current
-    if (!root) return
+    if (!root) {
+      setReady(true)
+      return
+    }
 
     const lock = { v: 0 }
     const counter = counterRef.current
@@ -26,7 +48,7 @@ export default function Preloader() {
     const tl = gsap.timeline()
     tl.to(lock, {
       v: 100,
-      duration: 2.1,
+      duration: 0.7,
       ease: 'power2.inOut',
       onUpdate: () => {
         if (counter) counter.textContent = String(Math.round(lock.v)).padStart(2, '0')
@@ -34,27 +56,29 @@ export default function Preloader() {
       },
     })
     /* counter exits through its own mask first */
-    tl.to('[data-pre-count]', { yPercent: -115, duration: 0.45, ease: 'power3.in' }, '+=0.25')
+    tl.to('[data-pre-count]', { yPercent: -115, duration: 0.25, ease: 'power3.in' }, '+=0.05')
     /* the boot labels/progress live outside the curtain panels; fade them
        before the panels lift so they can never ghost over the live page */
     tl.to(
       '[data-pre-content]',
-      { autoAlpha: 0, duration: 0.25, ease: 'power2.in' },
-      '-=0.05',
+      { autoAlpha: 0, duration: 0.15, ease: 'power2.in' },
+      '-=0.1',
     )
     /* curtains away — flips `ready`, which starts the hero camera entrance */
     tl.to(
       '[data-curtain]',
       {
         yPercent: -100,
-        duration: 0.95,
+        duration: 0.7,
         ease: 'expo.inOut',
-        stagger: 0.09,
         onStart: () => setReady(true),
       },
       '-=0.1',
     )
-    tl.add(() => setGone(true))
+    tl.add(() => {
+      markIntroSeen()
+      setGone(true)
+    })
 
     return () => {
       tl.kill()

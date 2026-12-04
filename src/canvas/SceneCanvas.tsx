@@ -8,8 +8,11 @@ import { ParticleField } from './ParticleField'
 import { CameraRig } from './CameraRig'
 import { WorkCarousel } from './WorkCarousel'
 import { QualityGovernor } from './QualityGovernor'
+import ErrorBoundary from '../components/ui/ErrorBoundary'
+import { useUI } from '../store/store'
 
-/* the rapier world (+ its WASM payload) only loads when the Lab approaches */
+/* the rapier world (+ its ~800 KB WASM payload) is a separate chunk. Reaching
+   #work warms it (see useSectionTracking); it renders once the Lab is active */
 const PhysicsPit = lazy(() =>
   import('./PhysicsPit').then((m) => ({ default: m.PhysicsPit })),
 )
@@ -26,6 +29,23 @@ const initialQuality =
   typeof window !== 'undefined'
     ? new URLSearchParams(window.location.search).get('quality')
     : null
+
+/**
+ * Requests nothing until the Lab first becomes active. It owns its Suspense
+ * boundary so loading physics never blanks the rest of the scene, and its own
+ * error boundary so a failed chunk only costs the pit.
+ */
+function LazyPit() {
+  const pitActive = useUI((s) => s.pitActive)
+  if (!pitActive) return null
+  return (
+    <ErrorBoundary label="physics pit">
+      <Suspense fallback={null}>
+        <PhysicsPit />
+      </Suspense>
+    </ErrorBoundary>
+  )
+}
 
 /**
  * THE persistent WebGL canvas.
@@ -69,7 +89,7 @@ export function SceneCanvas() {
           <HeroArtifact />
           <ParticleField />
           <WorkCarousel />
-          <PhysicsPit />
+          <LazyPit />
 
           {/* postprocessing MSAA is what actually anti-aliases the composer
               render target; the renderer's antialias flag alone was unused. */}

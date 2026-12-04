@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { Group, PerspectiveCamera, Vector3 } from 'three'
 import { scrollStore, damp } from '../store/scrollStore'
 import { useUI } from '../store/store'
+import { prefersReducedMotion } from '../utils/motion'
 
 /**
  * Per-section camera choreography. Damps between discrete framing targets in
@@ -24,6 +25,24 @@ export function CameraRig() {
   useFrame(({ camera }, delta) => {
     const dt = Math.min(delta, 0.05)
     const { activeSection, pointerLerped, scrolledVelocitySmoothed } = scrollStore
+
+    /* reduced motion: cut straight to the section framing — no dolly, no
+       parallax, no FOV breathing */
+    if (prefersReducedMotion()) {
+      const still = FRAMES[Math.min(activeSection, FRAMES.length - 1)]
+      scrollStore.entrance = 1
+      camera.position.set(...still.position)
+      lookTarget.current.set(...still.look)
+      camera.lookAt(lookTarget.current)
+      if (groupRef.current) groupRef.current.rotation.z = 0
+      const stillCam = camera as PerspectiveCamera
+      if (stillCam.fov !== 42) {
+        stillCam.fov = 42
+        stillCam.updateProjectionMatrix()
+      }
+      return
+    }
+
     const ready = useUI.getState().ready
 
     /* entrance is the global cinematic ramp, handled right here */

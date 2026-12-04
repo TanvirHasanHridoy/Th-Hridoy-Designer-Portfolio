@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode, type HTMLAttributes } from 'react'
 import { damp } from '../../store/scrollStore'
+import { prefersReducedMotion } from '../../utils/motion'
 
 interface MagneticProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode
@@ -47,6 +48,7 @@ export default function Magnetic({
     }
 
     const onMove = (e: PointerEvent) => {
+      if (prefersReducedMotion()) return
       const rect = el.getBoundingClientRect()
       const dx = e.clientX - (rect.left + rect.width / 2)
       const dy = e.clientY - (rect.top + rect.height / 2)

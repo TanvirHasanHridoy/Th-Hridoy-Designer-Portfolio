@@ -23,7 +23,7 @@ const LAB_EXPERIMENTS = [
     index: '03',
     title: 'Sudoku Multiplayer Net-code',
     desc: 'Real-time head-to-head Sudoku with server-authoritative validation.',
-    tag: 'Sudoku-Online',
+    tag: 'co-doku',
   },
   {
     index: '04',
@@ -40,9 +40,9 @@ const PROJECT_LINKS = [
     note: 'AI-native job application tracker',
   },
   {
-    label: 'Sudoku-Online',
-    href: 'https://github.com/TanvirHasanHridoy/Sudoku-Online',
-    note: 'head-to-head Sudoku showdown',
+    label: 'Co-doku',
+    href: 'https://co-doku.devhridoy.site',
+    note: 'competitive multiplayer Sudoku',
   },
   {
     label: 'NapTrip',

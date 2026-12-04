@@ -5,6 +5,9 @@ import { useUI } from '../store/store'
 import { playCue } from '../audio/engine'
 import { scrollStore, damp } from '../store/scrollStore'
 import { SIMPLEX_3D_GLSL } from './glsl/noise'
+import { prefersReducedMotion } from '../utils/motion'
+
+const STILL_POINTER = { x: 0, y: 0 }
 
 const vertexShader = /* glsl */ `
 uniform float uTime;
@@ -111,8 +114,12 @@ export function HeroArtifact() {
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
-    const t = state.clock.elapsedTime
-    const { pointerLerped, pointerVelocity, activeSection, entrance } = scrollStore
+    /* reduced motion: hold one composed frame, ignore the pointer */
+    const still = prefersReducedMotion()
+    const t = still ? 0 : state.clock.elapsedTime
+    const { activeSection, entrance } = scrollStore
+    const pointerLerped = still ? STILL_POINTER : scrollStore.pointerLerped
+    const pointerVelocity = still ? 0 : scrollStore.pointerVelocity
     const ready = useUI.getState().ready
     const s = smooth.current
     /* phones / portrait tablets: keep the sculpture out of the reading

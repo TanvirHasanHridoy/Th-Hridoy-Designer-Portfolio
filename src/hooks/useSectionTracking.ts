@@ -48,7 +48,7 @@ export function useSectionTracking(): void {
               useUI.getState().setPitActive(self.isActive ?? false)
             }
             /* heading toward the lab: warm the rapier chunk while reading work */
-            if (index === 2) {
+            if (index === 2 && !useUI.getState().sceneFailed) {
               void import('../canvas/PhysicsPit')
             }
             /* work-carousel turntable visibility follows the #work section */
@@ -78,7 +78,7 @@ export function useSectionTracking(): void {
         if (index === 3) useUI.getState().setPitActive(trigger.isActive)
         if (index === 2) {
           useUI.getState().setCarouselActive(trigger.isActive)
-          if (trigger.isActive) void import('../canvas/PhysicsPit')
+          if (trigger.isActive && !useUI.getState().sceneFailed) void import('../canvas/PhysicsPit')
         }
       })
     }

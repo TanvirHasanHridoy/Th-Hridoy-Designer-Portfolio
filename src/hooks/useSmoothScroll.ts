@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import Lenis from 'lenis'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { prefersReducedMotion } from '../utils/motion'
 import { scrollStore, initPointerTracking, tickStores } from '../store/scrollStore'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -13,7 +14,8 @@ export function scrollToSection(target: string, immediate = false): void {
   const lenis = lenisRef.current
   if (!lenis) return
   lenis.scrollTo(target, {
-    duration: immediate ? 0 : 1.5,
+    immediate: immediate || prefersReducedMotion(),
+    duration: 1.5,
     easing: (t: number) => 1 - Math.pow(1 - t, 4),
   })
 }
@@ -29,7 +31,7 @@ export function useSmoothScroll(locked: boolean): void {
 
   useEffect(() => {
     /* honor prefers-reduced-motion: no smoothing, no wheel hijack */
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduce = prefersReducedMotion()
     const lenis = new Lenis({
       lerp: reduce ? 1 : 0.09,
       smoothWheel: !reduce,

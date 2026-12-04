@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BufferGeometry, Float32BufferAttribute, Points, PointsMaterial, Color } from 'three'
 import { scrollStore, damp } from '../store/scrollStore'
+import { prefersReducedMotion } from '../utils/motion'
 
 /**
  * Volumetric dust — a parallax particle shell that drifts with scroll and
@@ -44,7 +45,7 @@ export function ParticleField() {
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
     const points = pointsRef.current
-    if (!points) return
+    if (!points || prefersReducedMotion()) return
     points.rotation.y = state.clock.elapsedTime * 0.014
     drift.current = damp(drift.current, scrollStore.scrollVelocity * 0.012, 3, dt)
     points.position.y -= scrollStore.scrollProgress * 3.4

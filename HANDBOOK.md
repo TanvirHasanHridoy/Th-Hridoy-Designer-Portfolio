@@ -537,3 +537,27 @@ src/sections/Footer.tsx, HANDBOOK.md.
 - `VITE_CONTACT_ENDPOINT` still unconfigured; LinkedIn fallback remains live.
 - `public/portrait.jpg` remains user-supplied; monogram fallback is live.
 - Project archive / engineering-notes page remains deferred; no route or nav entry was added.
+
+## 12. CO-DOKU - showcase object rebuilt on the live site's new look (2026-12-04, session 12)
+
+### A. Model (`CodokuModel`, replaces `SudokuModel` in `src/canvas/ProjectModels.tsx`)
+- Rebuilt from co-doku.devhridoy.site's "Nordic dark" theme tokens: bg `#0B1120`, panel `#0F172A`, border `#1E293B`, accent (you) `#818CF8`, opponent `#FBBF24`, success `#34D399`, danger `#FB7185`, info/partner `#22D3EE`, user digits `#C7D2FE`. Canvas text asks for Outfit (the live font) and falls back to the bundled Plus Jakarta Sans.
+- Parts: brand bar with the split-bolt logo traced from the live SVG + ranked ELO pill; live race bars (you vs rival, 90% mark); the in-game strip (EASY · timer · hearts · Quit); your board (row/col/box highlight like the live board); the rival's angled board with keypad and name tag (left); the side tool panel with Undo/Redo/Notes/Erase/Hint(2) and the 3×3 "N left" keypad (right); the mana reactor ring (bottom right); voice + "3 watching" pill (bottom left); the amber Daily Challenge card with its 7-day row (bottom).
+- The painted grid inset (`BOARD_PAD`) is now part of the cell maths, so hover/hint/beacon cells line up exactly with the painted grid.
+
+### B. Feature rows → actions (`FEATURE_ACTIONS['sudoku-online']`)
+- `race` — both players sprint; the amber aura flashes once the rival passes 90%; you finish and "+15 ELO" pops off the ranked pill.
+- `sabotage` — mana fills, Ink Splat flies reactor → rival board (65), mana refills, Keypad Scramble shuffles the rival keypad (90), then the rival's Cleanse & Shield sweep wipes the ink and restores the keypad.
+- `daily` — the week's days tick in amber one by one, the "7-day streak" badge pops.
+- `hint` — the Hint button glows, the proving row + box light up, the technique is named (Naked Single → Hidden Single → Pointing Pair → X-Wing → Swordfish, one per hint), then the digit lands with a keypad flash.
+- `coop` — the partner's Point-to-Cell beacon pings, their cursor slides in and a cyan digit lands; voice bars energise.
+- A tap on the object runs `race` + `sabotage` together.
+
+### C. Copy
+- `projects.ts`: title is now **Co-doku** (id stays `sudoku-online`); description, tech (`PWA · offline` replaces Zustand) and the five features were rewritten from the live site's game-modes guide. `PortalOverlay` link label/note updated to match.
+
+### D. QA
+- `npm run typecheck` clean; 0 console errors. Checked carousel + focus mode at 1440x900 and each of the five feature actions; carousel at 375x812. Phone focus mode places the object the same way as JobFlow (unchanged behaviour).
+
+### E. Files touched this session
+`src/canvas/ProjectModels.tsx`, `src/data/projects.ts`, `src/sections/FeaturedWork.tsx`, `src/components/layout/PortalOverlay.tsx`, `HANDBOOK.md`.

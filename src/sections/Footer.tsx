@@ -7,7 +7,8 @@ import RollLink from '../components/ui/RollLink'
 import { GithubMark, LinkedinMark } from '../components/ui/BrandIcons'
 import { useUI } from '../store/store'
 import { damp } from '../store/scrollStore'
-import { CONTACT_ENDPOINT, PROFILE } from '../data/profile'
+import PrivacyNotice from '../components/ui/PrivacyNotice'
+import { CONTACT_ENDPOINT, PROFILE, contactEmail } from '../data/profile'
 
 /* smoothed-fill holder lives on the bar element itself */
 type FillEl = HTMLSpanElement & { __smooth?: number }
@@ -67,9 +68,9 @@ export default function Footer() {
     hour12: false,
   }).format(now)
 
-  /* contact form — posts to a private form endpoint, so no personal email
-     address is exposed. The submit stays disabled until the endpoint is
-     supplied via VITE_CONTACT_ENDPOINT; LinkedIn is the fallback. */
+  /* contact form — posts to a form endpoint. The submit stays disabled until
+     the endpoint is supplied via VITE_CONTACT_ENDPOINT; the email address and
+     LinkedIn are the fallbacks. */
   const [form, setForm] = useState({ name: '', email: '', message: '' })
   const [trap, setTrap] = useState('')
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
@@ -269,8 +270,19 @@ export default function Footer() {
           <span className="eyebrow mt-6 hidden md:block">© 2026 S M Tanvir Hasan Hridoy</span>
         </div>
 
-        {/* direct-message form — private endpoint, no email exposed */}
+        {/* email + direct-message form */}
         <div className="md:col-span-2">
+          <div className="mb-8">
+            <span className="eyebrow">email</span>
+            <div className="mt-3">
+              <a
+                href={`mailto:${contactEmail()}`}
+                className="text-[0.95rem] font-semibold underline-offset-4 transition-colors duration-300 hover:text-accent-ink hover:underline"
+              >
+                {contactEmail()}
+              </a>
+            </div>
+          </div>
           <span className="eyebrow">direct message</span>
           <div
             className="mt-3 rounded-[20px] border border-line p-5 md:p-6"
@@ -360,14 +372,14 @@ export default function Footer() {
                 )}
                 <span className="eyebrow" role="status" aria-live="polite">
                   {!inboxReady
-                    ? 'direct form is offline — the fastest path right now is LinkedIn.'
+                    ? 'direct form is offline — email or LinkedIn reach me directly.'
                     : status === 'sending'
                       ? 'sending your message…'
                       : status === 'sent'
                         ? 'message received — thanks for reaching out.'
                         : status === 'error'
-                          ? 'could not send — please use LinkedIn instead.'
-                          : 'sends through a private form endpoint — no email address exposed.'}
+                          ? 'could not send — please use email or LinkedIn instead.'
+                          : 'goes straight to my inbox.'}
                 </span>
               </div>
             </form>
@@ -377,6 +389,8 @@ export default function Footer() {
 
       {/* mobile legal line — the socials column carries it on md+ */}
       <span className="eyebrow mt-8 md:hidden">© 2026 S M Tanvir Hasan Hridoy</span>
+
+      <PrivacyNotice />
 
       {/* CONTINUE TO SCROLL portal bar — tap to open (essential on touch,
           where the push-past-bottom wheel gesture doesn't exist) */}

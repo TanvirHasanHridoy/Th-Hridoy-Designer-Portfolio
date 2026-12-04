@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { PROJECTS } from '../data/projects'
 import { playCue } from '../audio/engine'
 import { scrollStore, damp } from '../store/scrollStore'
+import { prefersReducedMotion } from '../utils/motion'
 import { useUI } from '../store/store'
 
 /**
@@ -14,8 +15,9 @@ import { useUI } from '../store/store'
  * slabs), each modelled on its product's real visual language:
  *   • JobFlow    — the dark-violet Career Suite app window (workflow guide
  *                  01–04, Gemini badge, ATS match gauge, skill chips)
- *   • Co-doku    — the competitive hub: neon-wolf ELO medallion, bolt logo
- *                  tile, live sudoku arena + sabotage keypad
+ *   • Co-doku    — the live "Nordic dark" game: split-bolt brand bar, race
+ *                  bars, your board + a rival's, tool panel + keypad, mana
+ *                  reactor and the Daily Challenge streak card
  *   • NapTrip    — a night sleeper-pod diorama: crescent moon, alarm clock
  *                  with geofence rings, sleeping passenger drifting zzz's,
  *                  live departure board and a shimmering journey arc
@@ -46,15 +48,12 @@ import { useUI } from '../store/store'
 const ACCENT = '#1A2FFB'
 const INK = '#F0F1FA'
 const CYAN = '#66FCF1' /* NapTrip's dark-theme glow color */
-const PINK = '#FF7ED4' /* ink-splash sabotage */
-const AMBER = '#FFB020' /* opponent ghost cursor */
 const ALARM = '#FF4E64'
 /* JobFlow's career-suite identity (job-flow.devhridoy.site) */
 const VIOLET = '#8B7CFF'
 const VIOLET_D = '#7C5CFF'
 const CYAN2 = '#22D3EE'
 const TXT = '#ECEBFF'
-/* Co-doku's competitive-hub identity (co-doku.devhridoy.site) */
 /* NapTrip night-pod palette */
 const MINT = '#9FF7E4'
 const CREAM = '#F2EEDC'
@@ -79,7 +78,7 @@ const MONO = (px: number, w = 500) => `${w} ${px}px "JetBrains Mono", ui-monospa
 const SYNE = (px: number, w = 700) => `${w} ${px}px "Syne", system-ui, sans-serif`
 const JAK = (px: number, w = 700) => `${w} ${px}px "Plus Jakarta Sans", system-ui, sans-serif`
 
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduced = prefersReducedMotion
 
 export interface ModelProps {
   hovering: MutableRefObject<boolean>
@@ -122,12 +121,11 @@ const AFDUR: Record<string, number> = {
   doc: 3.2,
   kanban: 2.8,
   pdf: 3.2,
-  elo: 1.9,
-  sabotage: 2.6,
-  voice: 3.4,
-  engine: 2.4,
-  cleanse: 1.8,
-  resync: 2.2,
+  race: 3.4,
+  sabotage: 3.6,
+  daily: 3.2,
+  hint: 3.4,
+  coop: 3.4,
   sprint: 3.4,
   arrivals: 2.3,
   pin: 1.9,
@@ -969,9 +967,43 @@ function JobFlowModel({ hovering, pulse, feature }: ModelProps) {
   )
 }
 
-/* ========================================================= Sudoku Showdown */
-/* the live board: a valid 30-given puzzle in the real board's style
-   (the screenshot's mid-game digits formed an unsolvable partial grid) */
+/* ================================================================== Co-doku
+ * Rebuilt on co-doku.devhridoy.site's live "Nordic dark" look: navy panels,
+ * indigo (#818CF8) for you and amber (#FBBF24) for the opponent — the two
+ * halves of the split-bolt logo — rounded numerals, the game's top strip
+ * (difficulty · timer · hearts · Quit), the side tool panel (Undo · Redo ·
+ * Notes · Erase · Hint + the 3×3 keypad with digits-left) and the amber
+ * Daily Challenge card with its 7-day streak row.
+ *   • centre — your board: indigo digits, teaching-hint overlay, co-op beacon
+ *   • top    — brand bar + live race bars (≥90% opponent aura alert)
+ *   • left   — the rival's board: amber digits, ink splats, scrambled keypad,
+ *              and the voice / spectator pill beneath it
+ *   • right  — the side tool panel, and the mana reactor beneath it
+ *   • bottom — the Daily Challenge streak card                               */
+const CD = {
+  bg: '#0B1120',
+  panel: '#0F172A',
+  border: '#1E293B',
+  grid: '#334155',
+  box: '#475569',
+  accent: '#818CF8',
+  accentHi: '#A5B4FC',
+  opp: '#FBBF24',
+  ok: '#34D399',
+  danger: '#FB7185',
+  info: '#22D3EE',
+  muted: '#94A3B8',
+  user: '#C7D2FE',
+  sel: '#2F3864',
+  hi: '#232A5A',
+  text: '#F8FAFC',
+}
+/* the live app sets Outfit; Plus Jakarta Sans (bundled here) is the closest
+   rounded geometric fallback */
+const OUT = (px: number, w = 600) =>
+  `${w} ${px}px "Outfit", "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif`
+
+/* the live board: a valid 30-given puzzle in the real board's style */
 const PUZZLE_ROWS = [
   '190800670',
   '807000053',
@@ -989,7 +1021,7 @@ for (let r = 0; r < 9; r += 1)
   for (let c = 0; c < 9; c += 1) if (PUZZLE_ROWS[r][c] === '0') EMPTY_CELLS.push([r, c])
 
 /* backtracking solver — every digit the board shows comes from the solution,
-   so the puzzle stays valid while the engine fills it in and the rival races */
+   so the puzzle stays valid while you, your partner and the rival fill it */
 const solvePuzzle = (): Record<string, number> => {
   const grid = PUZZLE_ROWS.map((r) => r.split('').map(Number))
   const ok = (r: number, c: number, v: number) => {
@@ -1023,7 +1055,7 @@ const solvePuzzle = (): Record<string, number> => {
 const SUDOKU_SOLUTION = solvePuzzle()
 const solvedAt = (r: number, c: number, fallback: number) => SUDOKU_SOLUTION[`${r},${c}`] ?? fallback
 
-/* a mid-game board: a handful of ink-mint player digits already placed */
+/* a mid-game board: a handful of your digits already placed */
 const SUDOKU_PLAYER_INIT: Record<string, number> = Object.fromEntries(
   EMPTY_CELLS.filter((_, i) => i % 5 === 1)
     .slice(0, 12)
@@ -1040,369 +1072,1032 @@ const rivalDigits = (n: number) => {
   return o
 }
 
+type Cell = [number, number, number]
+const cellKey = (c: Cell | [number, number]) => `${c[0]},${c[1]}`
+
+const CD_EMPTY = EMPTY_CELLS.length
 const SUDOKU_FACE = 2.24
 const RIVAL_FACE = 1.26
-const SUDOKU_CELL = SUDOKU_FACE / 9
+/* painted inset of the grid inside each board canvas (fraction of width) */
+const BOARD_PAD = 0.03
+const SUDOKU_GRID = SUDOKU_FACE * (1 - BOARD_PAD * 2)
+const SUDOKU_CELL = SUDOKU_GRID / 9
+const RIVAL_CELL = (RIVAL_FACE * (1 - BOARD_PAD * 2)) / 9
+const cellXY = (r: number, c: number, cell = SUDOKU_CELL): [number, number] => [
+  (c - 4) * cell,
+  (4 - r) * cell,
+]
 
-/* the solver's hint queue — cells it fills while you watch */
-const SUDOKU_HINTS: Array<[number, number, number]> = EMPTY_CELLS.filter(
+/* every cell left to solve, in order, with its digit from the solution */
+const SUDOKU_QUEUE: Cell[] = EMPTY_CELLS.filter(
   ([r, c]) => !(`${r},${c}` in SUDOKU_PLAYER_INIT),
-)
-  .slice(0, 30)
-  .map(([r, c], i) => [r, c, solvedAt(r, c, (i % 9) + 1)])
+).map(([r, c], i) => [r, c, solvedAt(r, c, (i % 9) + 1)])
 
-/* paints the real board: navy tile, thin dividers, bold 3×3 rules,
-   white givens, mint player digits, one highlighted cell */
-function paintSudoku(
+/* the teaching hints walk up the technique ladder, one per hint */
+const HINT_TECHNIQUES = ['NAKED SINGLE', 'HIDDEN SINGLE', 'POINTING PAIR', 'X-WING', 'SWORDFISH']
+
+/* paints the real board: navy cells, row / column / box highlight around the
+   selected cell, slate rules with bolder 3×3 boxes, white givens and your
+   indigo digits (amber on the rival's board, cyan for a co-op partner) */
+function paintCodoku(
   g: CanvasRenderingContext2D,
-  player: Record<string, number>,
-  opts: { rival?: boolean; selected?: [number, number] | null } = {},
+  digits: Record<string, number>,
+  opts: { rival?: boolean; selected?: [number, number] | null; partner?: Set<string> } = {},
 ) {
   const W = g.canvas.width
   const rival = !!opts.rival
   g.clearRect(0, 0, W, W)
-  g.fillStyle = rival ? '#0A0F1D' : '#0C1220'
+  g.fillStyle = CD.panel
   g.beginPath()
-  g.roundRect(0, 0, W, W, W * 0.045)
+  g.roundRect(0, 0, W, W, W * 0.035)
   g.fill()
-  g.strokeStyle = rival ? 'rgba(255,176,32,.22)' : 'rgba(139,124,255,.24)'
-  g.lineWidth = W * 0.0035
-  g.beginPath()
-  g.roundRect(W * 0.008, W * 0.008, W * 0.984, W * 0.984, W * 0.04)
-  g.stroke()
 
-  const pad = W * 0.038
+  const pad = W * BOARD_PAD
   const size = W - pad * 2
   const cell = size / 9
 
   if (opts.selected) {
     const [sr, sc] = opts.selected
-    g.fillStyle = rival ? 'rgba(255,176,32,.15)' : 'rgba(139,124,255,.16)'
-    g.beginPath()
-    g.roundRect(pad + sc * cell + 3, pad + sr * cell + 3, cell - 6, cell - 6, 10)
-    g.fill()
+    const sbr = Math.floor(sr / 3)
+    const sbc = Math.floor(sc / 3)
+    for (let r = 0; r < 9; r += 1)
+      for (let c = 0; c < 9; c += 1) {
+        const self = r === sr && c === sc
+        const peer = r === sr || c === sc || (Math.floor(r / 3) === sbr && Math.floor(c / 3) === sbc)
+        if (!self && !peer) continue
+        g.fillStyle = self
+          ? rival
+            ? 'rgba(251,191,36,.24)'
+            : CD.sel
+          : rival
+            ? 'rgba(251,191,36,.07)'
+            : CD.hi
+        g.fillRect(pad + c * cell, pad + r * cell, cell, cell)
+      }
   }
 
   g.textAlign = 'center'
   g.textBaseline = 'middle'
+  g.font = OUT(Math.round(cell * 0.56), 500)
   for (let r = 0; r < 9; r += 1)
     for (let c = 0; c < 9; c += 1) {
       const given = PUZZLE_ROWS[r][c]
-      const v = given !== '0' ? Number(given) : player[`${r},${c}`]
+      const k = `${r},${c}`
+      const v = given !== '0' ? Number(given) : digits[k]
       if (!v) continue
-      const isGiven = given !== '0'
-      g.fillStyle = isGiven
-        ? rival
-          ? 'rgba(224,229,244,.8)'
-          : '#E7EAF5'
-        : rival
-          ? AMBER
-          : MINT
-      g.font = JAK(Math.round(cell * 0.62), 700)
-      g.fillText(String(v), pad + c * cell + cell / 2, pad + r * cell + cell / 2 + 4)
+      g.fillStyle =
+        given !== '0'
+          ? rival
+            ? 'rgba(248,250,252,.82)'
+            : CD.text
+          : rival
+            ? CD.opp
+            : opts.partner?.has(k)
+              ? CD.info
+              : CD.user
+      g.fillText(String(v), pad + c * cell + cell / 2, pad + r * cell + cell / 2 + cell * 0.03)
     }
 
-  for (let i = 1; i < 9; i += 1) {
-    const bold = i % 3 === 0
-    g.strokeStyle = bold ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.07)'
-    g.lineWidth = bold ? W * 0.0032 : Math.max(1, W * 0.0014)
-    const p = pad + i * cell
-    g.beginPath()
-    g.moveTo(p, pad)
-    g.lineTo(p, W - pad)
-    g.moveTo(pad, p)
-    g.lineTo(W - pad, p)
-    g.stroke()
-  }
+  /* thin cell rules first, then the bolder 3×3 box rules over them */
+  for (const bold of [false, true])
+    for (let i = 1; i < 9; i += 1) {
+      if ((i % 3 === 0) !== bold) continue
+      g.strokeStyle = bold ? CD.box : CD.border
+      g.lineWidth = bold ? W * 0.0045 : Math.max(1.5, W * 0.0022)
+      const p = pad + i * cell
+      g.beginPath()
+      g.moveTo(p, pad)
+      g.lineTo(p, W - pad)
+      g.moveTo(pad, p)
+      g.lineTo(W - pad, p)
+      g.stroke()
+    }
+  g.strokeStyle = CD.grid
+  g.lineWidth = W * 0.006
+  g.beginPath()
+  g.roundRect(pad, pad, size, size, W * 0.018)
+  g.stroke()
 }
 
-/* top scoreboard — you vs the rival, live ELO */
-const sudokuHudTex = () =>
-  makeTex(1024, 132, (g) => {
-    g.clearRect(0, 0, 1024, 132)
-    g.fillStyle = 'rgba(11,16,30,.94)'
+/* the split-bolt logo, traced from the live SVG: an indigo and an amber half
+   cut apart by a lightning bolt over a faint 3×3 grid */
+function drawCodokuLogo(g: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  const off = document.createElement('canvas')
+  off.width = 176
+  off.height = 176
+  const o = off.getContext('2d')
+  if (!o) return
+  o.scale(2, 2)
+  o.translate(-4, -4)
+  o.beginPath()
+  o.roundRect(4, 4, 88, 88, 22)
+  o.clip()
+  const poly = (pts: number[], fill: string) => {
+    o.fillStyle = fill
+    o.beginPath()
+    o.moveTo(pts[0], pts[1])
+    for (let i = 2; i < pts.length; i += 2) o.lineTo(pts[i], pts[i + 1])
+    o.closePath()
+    o.fill()
+  }
+  poly([-2, -6, 70, -6, 40, 56, 60, 43, 26, 102, -2, 102], CD.accent)
+  poly([98, -6, 70, -6, 40, 56, 60, 43, 26, 102, 98, 102], CD.opp)
+  o.globalCompositeOperation = 'destination-out'
+  o.strokeStyle = 'rgba(0,0,0,.3)'
+  o.lineWidth = 3
+  o.beginPath()
+  for (const p of [34.5, 61.5]) {
+    o.moveTo(p, 4)
+    o.lineTo(p, 92)
+    o.moveTo(4, p)
+    o.lineTo(92, p)
+  }
+  o.stroke()
+  o.strokeStyle = '#000'
+  o.lineWidth = 8.5
+  o.miterLimit = 12
+  o.beginPath()
+  o.moveTo(70, -6)
+  o.lineTo(40, 56)
+  o.lineTo(60, 43)
+  o.lineTo(26, 102)
+  o.stroke()
+  g.drawImage(off, x, y, s, s)
+}
+
+/* header — logo tile, Co-doku wordmark, ranked ELO pill */
+const codokuBrandTex = () =>
+  makeTex(1024, 128, (g) => {
+    g.clearRect(0, 0, 1024, 128)
+    g.fillStyle = 'rgba(15,23,42,.94)'
     g.beginPath()
-    g.roundRect(2, 2, 1020, 128, 34)
+    g.roundRect(2, 2, 1020, 124, 30)
     g.fill()
-    g.strokeStyle = 'rgba(255,255,255,.08)'
-    g.lineWidth = 2
+    g.strokeStyle = CD.border
+    g.lineWidth = 3
     g.stroke()
 
-    g.textBaseline = 'middle'
+    drawCodokuLogo(g, 20, 16, 96)
     g.textAlign = 'left'
-    g.fillStyle = MINT
-    g.beginPath()
-    g.arc(54, 66, 9, 0, Math.PI * 2)
-    g.fill()
-    g.font = MONO(30)
-    g.fillText('SOLVER_2295', 78, 54)
-    g.fillStyle = 'rgba(231,234,245,.55)'
-    g.font = MONO(20)
-    g.fillText('YOU · 1450 ELO', 78, 88)
+    g.textBaseline = 'middle'
+    g.fillStyle = CD.text
+    g.font = OUT(50, 700)
+    g.fillText('Co-doku', 136, 52)
+    g.fillStyle = CD.accent
+    g.font = OUT(19, 700)
+    g.fillText('M U L T I P L A Y E R   S U D O K U', 138, 92)
 
-    g.textAlign = 'right'
-    g.fillStyle = AMBER
+    /* ranked pill: live dot, ELO, tier */
+    g.fillStyle = 'rgba(129,140,248,.12)'
     g.beginPath()
-    g.arc(968, 66, 9, 0, Math.PI * 2)
+    g.roundRect(660, 22, 342, 84, 24)
     g.fill()
-    g.font = MONO(30)
-    g.fillText('RIVAL_2048', 944, 54)
-    g.fillStyle = 'rgba(231,234,245,.55)'
-    g.font = MONO(20)
-    g.fillText('1450 ELO · LIVE', 944, 88)
-
-    g.textAlign = 'center'
-    g.fillStyle = '#FFF'
-    g.font = SYNE(42)
-    g.fillText('VS', 512, 56)
-    g.fillStyle = 'rgba(231,234,245,.5)'
-    g.font = MONO(18)
-    g.fillText('P2P MATCH', 512, 94)
+    g.strokeStyle = 'rgba(129,140,248,.5)'
+    g.lineWidth = 3
+    g.stroke()
+    g.fillStyle = CD.ok
+    g.beginPath()
+    g.arc(694, 64, 9, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = CD.text
+    g.font = OUT(32, 700)
+    g.fillText('1450 ELO', 718, 52)
+    g.fillStyle = CD.muted
+    g.font = OUT(17, 600)
+    g.fillText('DIAMOND IV · RANKED', 719, 84)
   })
 
-/* in-board control strip: Easy · timer · lives · Exit (the real board's chrome) */
-const sudokuControlTex = () =>
-  makeTex(1024, 92, (g) => {
-    g.clearRect(0, 0, 1024, 92)
-    g.fillStyle = 'rgba(11,16,30,.9)'
-    g.beginPath()
-    g.roundRect(2, 2, 1020, 88, 26)
-    g.fill()
-    g.strokeStyle = 'rgba(255,255,255,.06)'
-    g.lineWidth = 2
-    g.stroke()
-
-    g.fillStyle = 'rgba(159,247,228,.12)'
-    g.beginPath()
-    g.roundRect(22, 20, 148, 52, 18)
-    g.fill()
-    g.fillStyle = MINT
-    g.font = MONO(26)
+/* race bars: you vs rival on the same puzzle */
+const RACE_TRACK_L = (110 / 1024 - 0.5) * 2.24
+const RACE_TRACK_W = ((1008 - 110) / 1024) * 2.24
+const RACE_YOU_Y = (0.5 - 19 / 64) * 0.14
+const RACE_RIVAL_Y = (0.5 - 45 / 64) * 0.14
+const codokuRaceTex = () =>
+  makeTex(1024, 64, (g) => {
+    g.clearRect(0, 0, 1024, 64)
     g.textAlign = 'left'
     g.textBaseline = 'middle'
-    g.fillText('EASY ▾', 44, 48)
+    g.font = OUT(17, 800)
+    g.fillStyle = CD.accent
+    g.fillText('YOU', 18, 20)
+    g.fillStyle = CD.opp
+    g.fillText('RIVAL', 18, 46)
+    g.fillStyle = 'rgba(148,163,184,.16)'
+    for (const y of [14, 40]) {
+      g.beginPath()
+      g.roundRect(110, y, 898, 10, 5)
+      g.fill()
+    }
+    /* the 90% aura-alert mark */
+    g.fillStyle = 'rgba(251,191,36,.55)'
+    g.fillRect(110 + 898 * 0.9 - 1, 8, 3, 48)
+  })
 
-    g.strokeStyle = 'rgba(231,234,245,.7)'
+/* the in-game top strip: difficulty · timer · hearts · mode · Quit */
+const heartPath = (g: CanvasRenderingContext2D, x: number, y: number, s: number) => {
+  g.beginPath()
+  g.moveTo(x, y + s * 0.35)
+  g.bezierCurveTo(x - s * 0.6, y - s * 0.1, x - s * 0.35, y - s * 0.62, x, y - s * 0.28)
+  g.bezierCurveTo(x + s * 0.35, y - s * 0.62, x + s * 0.6, y - s * 0.1, x, y + s * 0.35)
+  g.closePath()
+}
+const codokuStripTex = () =>
+  makeTex(1024, 80, (g) => {
+    g.clearRect(0, 0, 1024, 80)
+    g.textBaseline = 'middle'
+    g.textAlign = 'center'
+
+    g.fillStyle = 'rgba(129,140,248,.16)'
+    g.beginPath()
+    g.roundRect(4, 14, 104, 52, 14)
+    g.fill()
+    g.fillStyle = CD.accentHi
+    g.font = OUT(22, 700)
+    g.fillText('EASY', 56, 41)
+
+    g.fillStyle = 'rgba(148,163,184,.1)'
+    g.beginPath()
+    g.roundRect(120, 14, 150, 52, 14)
+    g.fill()
+    g.strokeStyle = CD.muted
     g.lineWidth = 3
     g.beginPath()
-    g.arc(236, 46, 15, 0, Math.PI * 2)
+    g.arc(148, 40, 11, 0, Math.PI * 2)
+    g.moveTo(148, 40)
+    g.lineTo(148, 33)
+    g.moveTo(148, 40)
+    g.lineTo(153, 43)
     g.stroke()
-    g.fillStyle = '#E7EAF5'
-    g.font = MONO(28)
-    g.fillText('00:05', 266, 48)
+    g.fillStyle = CD.text
+    g.font = OUT(24, 600)
+    g.textAlign = 'left'
+    g.fillText('01:42', 168, 41)
 
     for (let i = 0; i < 3; i += 1) {
-      g.fillStyle = i < 2 ? ALARM : 'rgba(255,78,100,.26)'
-      g.beginPath()
-      g.arc(438 + i * 30, 46, 9, 0, Math.PI * 2)
+      g.fillStyle = i < 2 ? CD.danger : 'rgba(251,113,133,.25)'
+      heartPath(g, 306 + i * 34, 42, 26)
       g.fill()
     }
 
-    g.strokeStyle = 'rgba(255,78,100,.65)'
-    g.lineWidth = 3
-    g.beginPath()
-    g.roundRect(838, 18, 164, 56, 20)
-    g.stroke()
-    g.fillStyle = ALARM
     g.textAlign = 'center'
-    g.font = MONO(24)
-    g.fillText('EXIT', 920, 48)
-  })
+    g.fillStyle = CD.muted
+    g.font = OUT(18, 700)
+    g.fillText('SPEED RACE · SAME PUZZLE', 630, 41)
 
-/* numpad — nine keys with remaining counts */
-const sudokuPadTex = () =>
-  makeTex(1024, 150, (g) => {
-    g.clearRect(0, 0, 1024, 150)
-    const gap = 8
-    const w = (1024 - gap * 8) / 9
-    const counts = [4, 7, 9, 2, 5, 1, 3, 6, 8]
-    for (let i = 0; i < 9; i += 1) {
-      const x = i * (w + gap)
-      g.fillStyle = '#111830'
-      g.beginPath()
-      g.roundRect(x, 4, w, 140, 20)
-      g.fill()
-      g.strokeStyle = 'rgba(255,255,255,.08)'
-      g.lineWidth = 2
-      g.stroke()
-      g.fillStyle = '#E7EAF5'
-      g.font = SYNE(56)
-      g.textAlign = 'center'
-      g.textBaseline = 'middle'
-      g.fillText(String(i + 1), x + w / 2, 58)
-      g.fillStyle = 'rgba(231,234,245,.42)'
-      g.font = MONO(18)
-      g.fillText(`${counts[i]}/9`, x + w / 2, 114)
-    }
-  })
-
-const sudokuVoiceTex = () =>
-  makeTex(512, 96, (g) => {
-    g.clearRect(0, 0, 512, 96)
-    g.fillStyle = 'rgba(11,16,30,.92)'
+    g.fillStyle = 'rgba(251,113,133,.1)'
     g.beginPath()
-    g.roundRect(2, 2, 508, 92, 26)
+    g.roundRect(888, 14, 132, 52, 14)
     g.fill()
-    g.strokeStyle = 'rgba(159,247,228,.3)'
-    g.lineWidth = 2
+    g.strokeStyle = 'rgba(251,113,133,.55)'
+    g.lineWidth = 2.5
     g.stroke()
-    g.fillStyle = MINT
-    g.font = MONO(26)
+    g.fillStyle = CD.danger
+    g.font = OUT(22, 700)
+    g.fillText('Quit', 954, 41)
+  })
+
+/* side tool panel — tools row + the 3×3 keypad with digits left */
+const PANEL_W = 1.06
+const PANEL_H = 1.49
+const panelUV = (x: number, y: number): [number, number] => [
+  (x / 512 - 0.5) * PANEL_W,
+  (0.5 - y / 720) * PANEL_H,
+]
+const PANEL_KEY_W = (464 - 16) / 3
+const panelKey = (i: number) => {
+  const col = i % 3
+  const row = Math.floor(i / 3)
+  return { x: 24 + col * (PANEL_KEY_W + 8), y: 196 + row * 170, w: PANEL_KEY_W, h: 158 }
+}
+const PANEL_TOOL_W = (464 - 4 * 8) / 5
+const PANEL_HINT = panelUV(24 + 4 * (PANEL_TOOL_W + 8) + PANEL_TOOL_W / 2, 119)
+const codokuPanelTex = () =>
+  makeTex(512, 720, (g) => {
+    g.fillStyle = CD.panel
+    g.fillRect(0, 0, 512, 720)
+    g.strokeStyle = CD.border
+    g.lineWidth = 4
+    g.beginPath()
+    g.roundRect(3, 3, 506, 714, 30)
+    g.stroke()
+
     g.textAlign = 'left'
     g.textBaseline = 'middle'
-    g.fillText('P2P VOICE', 28, 48)
+    g.fillStyle = CD.muted
+    g.font = OUT(20, 600)
+    g.fillText('Speed race · 2 players', 26, 42)
+    g.fillStyle = CD.ok
+    g.beginPath()
+    g.arc(478, 42, 7, 0, Math.PI * 2)
+    g.fill()
+
+    /* tools: Undo · Redo · Notes · Erase · Hint(2) */
+    const tools = ['Undo', 'Redo', 'Notes', 'Erase', 'Hint']
+    tools.forEach((label, i) => {
+      const x = 24 + i * (PANEL_TOOL_W + 8)
+      const cx = x + PANEL_TOOL_W / 2
+      const dim = i < 2
+      const hint = i === 4
+      g.fillStyle = hint ? 'rgba(251,191,36,.08)' : 'rgba(148,163,184,.06)'
+      g.beginPath()
+      g.roundRect(x, 74, PANEL_TOOL_W, 90, 16)
+      g.fill()
+      const ink = dim ? 'rgba(148,163,184,.45)' : hint ? CD.opp : CD.text
+      g.strokeStyle = ink
+      g.lineWidth = 3.5
+      g.lineCap = 'round'
+      g.lineJoin = 'round'
+      g.beginPath()
+      if (i === 0 || i === 1) {
+        const d = i === 0 ? -1 : 1
+        g.arc(cx, 108, 11, d < 0 ? Math.PI * 1.1 : -Math.PI * 0.1, d < 0 ? Math.PI * 2.1 : Math.PI * 0.9, d > 0)
+        g.moveTo(cx + d * 11, 98)
+        g.lineTo(cx + d * 12, 108)
+        g.lineTo(cx + d * 3, 106)
+      } else if (i === 2) {
+        g.moveTo(cx - 10, 120)
+        g.lineTo(cx - 8, 112)
+        g.lineTo(cx + 6, 98)
+        g.lineTo(cx + 11, 103)
+        g.lineTo(cx - 3, 117)
+        g.closePath()
+      } else if (i === 3) {
+        g.moveTo(cx - 12, 100)
+        g.lineTo(cx + 12, 100)
+        g.moveTo(cx - 4, 96)
+        g.lineTo(cx + 4, 96)
+        g.rect(cx - 8, 100, 16, 20)
+      } else {
+        g.arc(cx, 104, 10, Math.PI * 0.8, Math.PI * 2.2)
+        g.moveTo(cx - 5, 116)
+        g.lineTo(cx + 5, 116)
+        g.moveTo(cx - 4, 121)
+        g.lineTo(cx + 4, 121)
+      }
+      g.stroke()
+      if (hint) {
+        g.fillStyle = CD.opp
+        g.beginPath()
+        g.arc(x + PANEL_TOOL_W - 14, 86, 11, 0, Math.PI * 2)
+        g.fill()
+        g.fillStyle = CD.bg
+        g.font = OUT(15, 800)
+        g.textAlign = 'center'
+        g.fillText('2', x + PANEL_TOOL_W - 14, 87)
+      }
+      g.fillStyle = ink
+      g.font = OUT(17, 700)
+      g.textAlign = 'center'
+      g.fillText(label, cx, 146)
+    })
+
+    /* keypad */
+    const left = [4, 5, 3, 6, 3, 4, 4, 3, 3]
+    for (let i = 0; i < 9; i += 1) {
+      const k = panelKey(i)
+      g.fillStyle = 'rgba(30,41,59,.55)'
+      g.beginPath()
+      g.roundRect(k.x, k.y, k.w, k.h, 22)
+      g.fill()
+      g.strokeStyle = CD.border
+      g.lineWidth = 3
+      g.stroke()
+      g.fillStyle = CD.text
+      g.font = OUT(60, 600)
+      g.textAlign = 'center'
+      g.fillText(String(i + 1), k.x + k.w / 2, k.y + 66)
+      g.fillStyle = CD.muted
+      g.font = OUT(19, 500)
+      g.fillText(`${left[i]} left`, k.x + k.w / 2, k.y + 122)
+    }
   })
 
-/* reusable vectors for the hover ray-mapping */
+/* the rival's keypad — repainted in scrambled order by Keypad Scramble */
+function paintRivalPad(g: CanvasRenderingContext2D, order: number[], scrambled: boolean) {
+  g.clearRect(0, 0, 512, 64)
+  const gap = 6
+  const w = (512 - gap * 8) / 9
+  order.forEach((d, i) => {
+    const x = i * (w + gap)
+    g.fillStyle = CD.panel
+    g.beginPath()
+    g.roundRect(x, 4, w, 56, 10)
+    g.fill()
+    g.strokeStyle = scrambled ? 'rgba(251,113,133,.7)' : 'rgba(251,191,36,.3)'
+    g.lineWidth = 2.5
+    g.stroke()
+    g.fillStyle = scrambled ? CD.danger : CD.text
+    g.font = OUT(30, 600)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(String(d), x + w / 2, 33)
+  })
+}
+
+const codokuRivalTagTex = () =>
+  makeTex(512, 72, (g) => {
+    g.clearRect(0, 0, 512, 72)
+    g.textBaseline = 'middle'
+    g.fillStyle = CD.opp
+    g.beginPath()
+    g.arc(18, 36, 8, 0, Math.PI * 2)
+    g.fill()
+    g.textAlign = 'left'
+    g.font = OUT(28, 700)
+    g.fillText('Rival_2048', 36, 37)
+    g.fillStyle = CD.muted
+    g.font = OUT(18, 600)
+    g.textAlign = 'right'
+    g.fillText('1462 · DIAMOND IV', 504, 38)
+  })
+
+/* Daily Challenge card: title + the 7-day streak row */
+const DAILY_W = 2.24
+const DAILY_H = 0.34
+const dailyUV = (x: number, y: number): [number, number] => [
+  (x / 1024 - 0.5) * DAILY_W,
+  (0.5 - y / 156) * DAILY_H,
+]
+const DAY_X = (i: number) => 640 + i * 58
+const DAY_Y = 102
+const codokuDailyTex = () =>
+  makeTex(1024, 156, (g) => {
+    g.clearRect(0, 0, 1024, 156)
+    g.fillStyle = CD.panel
+    g.beginPath()
+    g.roundRect(2, 2, 1020, 152, 26)
+    g.fill()
+    g.fillStyle = 'rgba(251,191,36,.07)'
+    g.fill()
+    g.strokeStyle = 'rgba(251,191,36,.5)'
+    g.lineWidth = 3
+    g.stroke()
+
+    /* calendar glyph + TODAY */
+    g.strokeStyle = CD.opp
+    g.lineWidth = 3
+    g.beginPath()
+    g.roundRect(34, 22, 24, 22, 4)
+    g.moveTo(34, 30)
+    g.lineTo(58, 30)
+    g.moveTo(40, 18)
+    g.lineTo(40, 24)
+    g.moveTo(52, 18)
+    g.lineTo(52, 24)
+    g.stroke()
+    g.textAlign = 'left'
+    g.textBaseline = 'middle'
+    g.fillStyle = CD.opp
+    g.font = OUT(19, 700)
+    g.fillText('Today', 70, 34)
+    g.fillStyle = CD.text
+    g.font = OUT(38, 700)
+    g.fillText('Daily challenge', 34, 82)
+    g.fillStyle = CD.muted
+    g.font = OUT(19, 500)
+    g.fillText('One puzzle, the same for everyone', 34, 124)
+
+    const letters = ['S', 'S', 'M', 'T', 'W', 'T', 'F']
+    const dates = ['28', '29', '30', '1', '2', '3', '4']
+    letters.forEach((l, i) => {
+      const x = DAY_X(i)
+      const today = i === 6
+      g.textAlign = 'center'
+      g.fillStyle = today ? CD.opp : CD.muted
+      g.font = OUT(17, 700)
+      g.fillText(l, x, 46)
+      g.strokeStyle = today ? CD.opp : 'rgba(148,163,184,.45)'
+      g.lineWidth = today ? 3.5 : 2.5
+      g.beginPath()
+      g.arc(x, DAY_Y, 22, 0, Math.PI * 2)
+      g.stroke()
+      g.fillStyle = today ? CD.opp : CD.muted
+      g.font = OUT(17, 600)
+      g.fillText(dates[i], x, DAY_Y + 1)
+    })
+  })
+
+/* a solved day: an amber disc with a dark tick */
+const codokuDayDoneTex = () =>
+  makeTex(96, 96, (g) => {
+    g.clearRect(0, 0, 96, 96)
+    g.fillStyle = CD.opp
+    g.beginPath()
+    g.arc(48, 48, 44, 0, Math.PI * 2)
+    g.fill()
+    g.strokeStyle = CD.bg
+    g.lineWidth = 8
+    g.lineCap = 'round'
+    g.lineJoin = 'round'
+    g.beginPath()
+    g.moveTo(29, 50)
+    g.lineTo(42, 63)
+    g.lineTo(67, 35)
+    g.stroke()
+  })
+
+const codokuStreakTex = () =>
+  makeTex(512, 80, (g) => {
+    g.clearRect(0, 0, 512, 80)
+    g.fillStyle = CD.opp
+    g.beginPath()
+    g.roundRect(4, 4, 504, 72, 36)
+    g.fill()
+    /* flame */
+    g.fillStyle = CD.bg
+    g.beginPath()
+    g.moveTo(52, 62)
+    g.bezierCurveTo(30, 60, 28, 36, 46, 18)
+    g.bezierCurveTo(46, 30, 54, 32, 58, 26)
+    g.bezierCurveTo(70, 40, 70, 60, 52, 62)
+    g.fill()
+    g.textAlign = 'left'
+    g.textBaseline = 'middle'
+    g.font = OUT(32, 800)
+    g.fillText('7-day streak', 86, 42)
+  })
+
+const codokuManaTex = () =>
+  makeTex(256, 256, (g) => {
+    g.clearRect(0, 0, 256, 256)
+    g.fillStyle = CD.panel
+    g.beginPath()
+    g.arc(128, 128, 124, 0, Math.PI * 2)
+    g.fill()
+    g.strokeStyle = 'rgba(129,140,248,.35)'
+    g.lineWidth = 6
+    g.stroke()
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillStyle = CD.accentHi
+    g.font = OUT(44, 800)
+    g.fillText('MANA', 128, 118)
+    g.fillStyle = CD.muted
+    g.font = OUT(22, 700)
+    g.fillText('REACTOR', 128, 164)
+  })
+
+/* voice + spectators pill */
+const VOICE_W = 1.0
+const VOICE_H = 0.1875
+const codokuVoiceTex = () =>
+  makeTex(512, 96, (g) => {
+    g.clearRect(0, 0, 512, 96)
+    g.fillStyle = 'rgba(15,23,42,.95)'
+    g.beginPath()
+    g.roundRect(2, 2, 508, 92, 46)
+    g.fill()
+    g.strokeStyle = 'rgba(34,211,238,.42)'
+    g.lineWidth = 3
+    g.stroke()
+    /* mic */
+    g.strokeStyle = CD.info
+    g.lineWidth = 4
+    g.lineCap = 'round'
+    g.beginPath()
+    g.roundRect(32, 24, 18, 30, 9)
+    g.moveTo(26, 46)
+    g.arc(41, 46, 15, Math.PI, 0, true)
+    g.moveTo(41, 61)
+    g.lineTo(41, 70)
+    g.stroke()
+    g.textAlign = 'left'
+    g.textBaseline = 'middle'
+    g.fillStyle = CD.info
+    g.font = OUT(24, 700)
+    g.fillText('VOICE', 66, 49)
+    /* spectators */
+    g.strokeStyle = CD.muted
+    g.lineWidth = 3
+    g.beginPath()
+    g.ellipse(366, 48, 17, 10, 0, 0, Math.PI * 2)
+    g.stroke()
+    g.fillStyle = CD.muted
+    g.beginPath()
+    g.arc(366, 48, 5, 0, Math.PI * 2)
+    g.fill()
+    g.font = OUT(20, 700)
+    g.fillText('3 watching', 392, 49)
+  })
+
+const codokuEloPopTex = () =>
+  makeTex(256, 96, (g) => {
+    g.clearRect(0, 0, 256, 96)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.shadowColor = 'rgba(52,211,153,.7)'
+    g.shadowBlur = 14
+    g.fillStyle = CD.ok
+    g.font = OUT(46, 800)
+    g.fillText('+15 ELO', 128, 50)
+    g.shadowBlur = 0
+  })
+
+const codokuHintLabelTex = (name: string) =>
+  makeTex(512, 80, (g) => {
+    g.clearRect(0, 0, 512, 80)
+    g.fillStyle = 'rgba(15,23,42,.95)'
+    g.beginPath()
+    g.roundRect(3, 3, 506, 74, 22)
+    g.fill()
+    g.strokeStyle = CD.accent
+    g.lineWidth = 3
+    g.stroke()
+    g.fillStyle = CD.opp
+    g.beginPath()
+    g.arc(34, 40, 8, 0, Math.PI * 2)
+    g.fill()
+    g.textAlign = 'left'
+    g.textBaseline = 'middle'
+    g.fillStyle = CD.muted
+    g.font = OUT(20, 700)
+    g.fillText('HINT', 54, 41)
+    g.fillStyle = CD.accentHi
+    g.font = OUT(26, 800)
+    g.fillText(name, 116, 41)
+  })
+
+const codokuCellRingTex = (color: string) =>
+  makeTex(128, 128, (g) => {
+    g.clearRect(0, 0, 128, 128)
+    g.strokeStyle = color
+    g.lineWidth = 9
+    g.beginPath()
+    g.roundRect(8, 8, 112, 112, 20)
+    g.stroke()
+  })
+
+/* thick ink blob with a glossy rim so it reads on the navy board */
+const codokuInkTex = () =>
+  makeTex(128, 128, (g) => {
+    g.clearRect(0, 0, 128, 128)
+    const blob = (x: number, y: number, r: number) => {
+      g.beginPath()
+      g.arc(x, y, r, 0, Math.PI * 2)
+      g.fill()
+      g.stroke()
+    }
+    g.fillStyle = '#03050B'
+    g.strokeStyle = 'rgba(165,180,252,.45)'
+    g.lineWidth = 3
+    blob(64, 64, 30)
+    blob(96, 42, 12)
+    blob(36, 92, 10)
+    blob(98, 88, 7)
+    g.fillStyle = 'rgba(255,255,255,.18)'
+    g.beginPath()
+    g.arc(54, 52, 8, 0, Math.PI * 2)
+    g.fill()
+  })
+
+/* the peripheral aura alert: an amber frame that hugs your board */
+const codokuAuraTex = () =>
+  makeTex(512, 512, (g) => {
+    g.clearRect(0, 0, 512, 512)
+    g.shadowColor = CD.opp
+    g.shadowBlur = 34
+    g.strokeStyle = 'rgba(251,191,36,.9)'
+    g.lineWidth = 8
+    for (let i = 0; i < 2; i += 1) {
+      g.beginPath()
+      g.roundRect(37, 37, 438, 438, 24)
+      g.stroke()
+    }
+    g.shadowBlur = 0
+  })
+
+const MANA_SEGS = 24
+const MANA_ON = new THREE.Color(CD.accent)
+const MANA_FULL = new THREE.Color(CD.accentHi)
+const MANA_OFF = new THREE.Color(CD.border)
+const IDENTITY_PAD = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+/* reusable vectors for the hover ray-mapping + the ink shot */
 const tmpV2 = new THREE.Vector2()
 const t3a = new THREE.Vector3()
 const t3b = new THREE.Vector3()
+const SHOT_FROM = new THREE.Vector3(1.6, -1.0, 0.0)
+const SHOT_MID = new THREE.Vector3(0, 1.0, 1.2)
+const SHOT_TO = new THREE.Vector3(-1.62, 0.5, -0.4)
 
-function SudokuModel({ hovering, pulse, feature }: ModelProps) {
+const CODOKU_HOTSPOTS: HotspotAnchors = [
+  [0, 1.44, 0.12, 0.62], // race bars + ranked ELO
+  [-1.62, 0.42, -0.3, 0.78], // rival board — ink splat / scramble / cleanse
+  [0.66, -1.44, 0.12, 0.46], // daily challenge — the 7-day streak row
+  [0, 0.02, 0.12, 1.2], // your board — teaching hints
+  [-1.62, -1.0, -0.1, 0.5], // voice + spectators pill (co-op)
+]
+
+/** a live canvas + texture pair, repainted as the game state changes */
+const mkCanvas = (w: number, h: number) => {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const g = c.getContext('2d')
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
+  return { c, g, tex }
+}
+
+function CodokuModel({ hovering, pulse, feature }: ModelProps) {
   const board = useRef<THREE.Group>(null)
-  const rival = useRef<THREE.Group>(null)
   const highlight = useRef<THREE.Mesh>(null)
-  const rivalFace = useRef<THREE.Mesh>(null)
+  const brand = useRef<THREE.Mesh>(null)
+  const youBar = useRef<THREE.Mesh>(null)
+  const rivalBar = useRef<THREE.Mesh>(null)
+  const aura = useRef<THREE.Mesh>(null)
+  const eloPop = useRef<THREE.Mesh>(null)
+  const rival = useRef<THREE.Group>(null)
   const rivalCursor = useRef<THREE.Mesh>(null)
-  const hud = useRef<THREE.Mesh>(null)
   const blots = useRef<THREE.Group>(null)
+  const shot = useRef<THREE.Mesh>(null)
+  const sweep = useRef<THREE.Mesh>(null)
+  const manaSegs = useRef<THREE.Group>(null)
+  const manaCore = useRef<THREE.Mesh>(null)
+  const hintBtn = useRef<THREE.Mesh>(null)
+  const keyFlash = useRef<THREE.Mesh>(null)
+  const hintRow = useRef<THREE.Mesh>(null)
+  const hintBox = useRef<THREE.Mesh>(null)
+  const hintRing = useRef<THREE.Mesh>(null)
+  const hintLabel = useRef<THREE.Mesh>(null)
+  const days = useRef<THREE.Group>(null)
+  const todayRing = useRef<THREE.Mesh>(null)
+  const streak = useRef<THREE.Mesh>(null)
+  const beacon = useRef<THREE.Group>(null)
+  const partnerCursor = useRef<THREE.Mesh>(null)
   const voiceBars = useRef<THREE.Group>(null)
-  const engineScan = useRef<THREE.Mesh>(null)
+
   const t = useRef(0)
-  const demoT = useRef(-1)
   const lastPulse = useRef(pulse())
-  const hop = useRef({ from: new THREE.Vector2(4, 4), to: new THREE.Vector2(2, 6), k: 1 })
-  const act: ActT = useRef<ActT>({
-    elo: 0,
-    sabotage: 0,
-    voice: 0,
-    engine: 0,
-    resync: 0,
-    cleanse: 0,
-  }).current
+  const act: ActT = useRef<ActT>({ race: 0, sabotage: 0, daily: 0, hint: 0, coop: 0 }).current
   const lastAct = useRef(scrollStore.modelAction.n)
 
-  /* mutable board state — digits land, canvases repaint */
+  /* mutable game state — digits land, canvases repaint */
   const player = useRef<Record<string, number>>({ ...SUDOKU_PLAYER_INIT })
-  const rivalFilled = useRef(5)
+  const partner = useRef(new Set<string>())
+  const fillAcc = useRef(0)
+  const resetAcc = useRef(0)
+  const rivalFilled = useRef(8)
   const rivalAcc = useRef(0)
-  const hintIdx = useRef(0)
-  const hintAcc = useRef(0)
-  const hoverCell = useRef(new THREE.Vector2(-1, -1))
+  const youP = useRef(0.3)
+  const rivalP = useRef(0.15)
+  const mana = useRef(0.4)
+  const eloT = useRef(0)
+  const keyT = useRef(0)
+  const scrambleAcc = useRef(0)
+  const scrambled = useRef(false)
+  const raceDone = useRef(false)
+  const hintTarget = useRef<Cell | null>(null)
+  const hintPlaced = useRef(false)
+  const techIdx = useRef(-1)
+  const coopTarget = useRef<Cell | null>(null)
+  const coopPlaced = useRef(false)
+  const hop = useRef({ from: new THREE.Vector2(4, 4), to: new THREE.Vector2(2, 6), k: 1 })
+
+  const nextCell = (skip = 0): Cell | null => {
+    let s = skip
+    for (const c of SUDOKU_QUEUE) {
+      if (cellKey(c) in player.current) continue
+      if (s === 0) return c
+      s -= 1
+    }
+    return null
+  }
+  const selectedCell = (): [number, number] | null => {
+    const h = hintTarget.current
+    if (act.hint > 0 && h && !hintPlaced.current) return [h[0], h[1]]
+    const n = nextCell()
+    return n ? [n[0], n[1]] : null
+  }
 
   const main = useMemo(() => {
-    const c = document.createElement('canvas')
-    c.width = 1024
-    c.height = 1024
-    const g = c.getContext('2d')
-    const tex = new THREE.CanvasTexture(c)
-    tex.colorSpace = THREE.SRGBColorSpace
-    tex.anisotropy = 8
-    if (g) paintSudoku(g, SUDOKU_PLAYER_INIT)
-    return { c, g, tex }
+    const m = mkCanvas(1024, 1024)
+    if (m.g) paintCodoku(m.g, SUDOKU_PLAYER_INIT, { selected: [SUDOKU_QUEUE[0][0], SUDOKU_QUEUE[0][1]] })
+    return m
   }, [])
   const rivalCv = useMemo(() => {
-    const c = document.createElement('canvas')
-    c.width = 512
-    c.height = 512
-    const g = c.getContext('2d')
-    const tex = new THREE.CanvasTexture(c)
-    tex.colorSpace = THREE.SRGBColorSpace
-    tex.anisotropy = 8
-    if (g) paintSudoku(g, rivalDigits(5), { rival: true, selected: [2, 6] })
-    return { c, g, tex }
+    const m = mkCanvas(512, 512)
+    if (m.g) paintCodoku(m.g, rivalDigits(8), { rival: true, selected: [2, 6] })
+    return m
+  }, [])
+  const padCv = useMemo(() => {
+    const m = mkCanvas(512, 64)
+    if (m.g) paintRivalPad(m.g, IDENTITY_PAD, false)
+    return m
   }, [])
 
   const repaintMain = () => {
-    if (main.g) {
-      paintSudoku(main.g, player.current)
-      main.tex.needsUpdate = true
-    }
+    if (!main.g) return
+    paintCodoku(main.g, player.current, { selected: selectedCell(), partner: partner.current })
+    main.tex.needsUpdate = true
   }
   const repaintRival = (n: number) => {
-    if (rivalCv.g) {
-      paintSudoku(rivalCv.g, rivalDigits(n), { rival: true, selected: [2, 6] })
-      rivalCv.tex.needsUpdate = true
+    if (!rivalCv.g) return
+    paintCodoku(rivalCv.g, rivalDigits(n), { rival: true, selected: [2, 6] })
+    rivalCv.tex.needsUpdate = true
+  }
+  const repaintPad = (order: number[], scr: boolean) => {
+    if (!padCv.g) return
+    paintRivalPad(padCv.g, order, scr)
+    padCv.tex.needsUpdate = true
+  }
+  const place = (c: Cell, byPartner = false) => {
+    const k = cellKey(c)
+    player.current[k] = c[2]
+    if (byPartner) partner.current.add(k)
+    else {
+      keyT.current = 0.55
+      if (keyFlash.current) {
+        const pk = panelKey(c[2] - 1)
+        const [u, v] = panelUV(pk.x + pk.w / 2, pk.y + pk.h / 2)
+        keyFlash.current.position.x = u
+        keyFlash.current.position.y = v
+      }
     }
+    repaintMain()
+  }
+  const resetBoard = () => {
+    player.current = { ...SUDOKU_PLAYER_INIT }
+    partner.current.clear()
+    repaintMain()
   }
 
-  const hudTex = useMemo(() => sudokuHudTex(), [])
-  const controlTex = useMemo(() => sudokuControlTex(), [])
-  const padTex = useMemo(() => sudokuPadTex(), [])
-  const voiceTex = useMemo(() => sudokuVoiceTex(), [])
-  const glow = useMemo(() => glowTex('rgba(102,252,241,.2)', 'rgba(102,252,241,0)'), [])
-  const blotTex = useMemo(
-    () =>
-      makeTex(128, 128, (g) => {
-        g.clearRect(0, 0, 128, 128)
-        g.fillStyle = PINK
-        g.beginPath()
-        g.arc(64, 64, 27, 0, Math.PI * 2)
-        g.fill()
-        g.beginPath()
-        g.arc(93, 44, 12, 0, Math.PI * 2)
-        g.fill()
-        g.beginPath()
-        g.arc(37, 89, 9, 0, Math.PI * 2)
-        g.fill()
-      }),
-    [],
-  )
+  const brandTex = useMemo(() => codokuBrandTex(), [])
+  const raceTex = useMemo(() => codokuRaceTex(), [])
+  const stripTex = useMemo(() => codokuStripTex(), [])
+  const panelTex = useMemo(() => codokuPanelTex(), [])
+  const tagTex = useMemo(() => codokuRivalTagTex(), [])
+  const dailyTex = useMemo(() => codokuDailyTex(), [])
+  const dayDoneTex = useMemo(() => codokuDayDoneTex(), [])
+  const streakTex = useMemo(() => codokuStreakTex(), [])
+  const manaTex = useMemo(() => codokuManaTex(), [])
+  const voiceTex = useMemo(() => codokuVoiceTex(), [])
+  const eloTex = useMemo(() => codokuEloPopTex(), [])
+  const hintTexs = useMemo(() => HINT_TECHNIQUES.map((n) => codokuHintLabelTex(n)), [])
+  const ringTex = useMemo(() => codokuCellRingTex(CD.accentHi), [])
+  const inkTex = useMemo(() => codokuInkTex(), [])
+  const auraTex = useMemo(() => codokuAuraTex(), [])
+  const glow = useMemo(() => glowTex('rgba(129,140,248,.24)', 'rgba(129,140,248,0)'), [])
 
   useEffect(
     () => () => {
-      main.tex.dispose()
-      rivalCv.tex.dispose()
-      hudTex.dispose()
-      controlTex.dispose()
-      padTex.dispose()
-      voiceTex.dispose()
-      glow.dispose()
-      blotTex.dispose()
+      ;[
+        main.tex,
+        rivalCv.tex,
+        padCv.tex,
+        brandTex,
+        raceTex,
+        stripTex,
+        panelTex,
+        tagTex,
+        dailyTex,
+        dayDoneTex,
+        streakTex,
+        manaTex,
+        voiceTex,
+        eloTex,
+        ringTex,
+        inkTex,
+        auraTex,
+        glow,
+        ...hintTexs,
+      ].forEach((x) => x.dispose())
     },
-    [main, rivalCv, hudTex, controlTex, padTex, voiceTex, glow, blotTex],
+    [main, rivalCv, padCv, brandTex, raceTex, stripTex, panelTex, tagTex, dailyTex, dayDoneTex, streakTex, manaTex, voiceTex, eloTex, ringTex, inkTex, auraTex, glow, hintTexs],
   )
+
+  const start = (name: string) => {
+    act[name] = AFDUR[name] ?? 3
+    if (name === 'race') {
+      raceDone.current = false
+      if (Object.keys(player.current).length > 22) resetBoard()
+      rivalFilled.current = Math.min(rivalFilled.current, 10)
+      repaintRival(rivalFilled.current)
+    } else if (name === 'hint') {
+      let target = nextCell()
+      if (!target) {
+        resetBoard()
+        target = nextCell()
+      }
+      hintTarget.current = target
+      hintPlaced.current = false
+      techIdx.current = (techIdx.current + 1) % HINT_TECHNIQUES.length
+      if (hintLabel.current)
+        (hintLabel.current.material as THREE.MeshBasicMaterial).map = hintTexs[techIdx.current]
+      repaintMain()
+    } else if (name === 'coop') {
+      let target = nextCell(2) ?? nextCell()
+      if (!target) {
+        resetBoard()
+        target = nextCell(2)
+      }
+      coopTarget.current = target
+      coopPlaced.current = false
+    } else if (name === 'sabotage') {
+      scrambleAcc.current = 0
+    }
+  }
+  const el = (k: string) => (act[k] > 0 ? (AFDUR[k] ?? 3) - act[k] : -1)
+  const fadeTo = (m: THREE.Mesh | null, o: number, rate: number, dt: number) => {
+    if (!m) return
+    const mat = m.material as THREE.MeshBasicMaterial
+    mat.opacity = damp(mat.opacity, o, rate, dt)
+    m.visible = mat.opacity > 0.01
+  }
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
     const g = board.current
     if (!g) return
     t.current += dt
+    const T = t.current
 
+    /* a tap on the object runs a full ranked race with sabotage */
     const n = pulse()
     if (n !== lastPulse.current) {
       lastPulse.current = n
-      demoT.current = 0
+      start('race')
+      start('sabotage')
     }
-    if (demoT.current >= 0) {
-      demoT.current += dt
-      if (demoT.current > 4.2) demoT.current = -1
-    }
-    const demo = demoT.current >= 0
-
     const fired = scrollStore.modelAction
     if (fired.n !== lastAct.current) {
       lastAct.current = fired.n
-      if (fired.name && fired.name in act) act[fired.name] = AFDUR[fired.name] ?? 2.5
-      /* resync: the rival board snaps back and re-syncs from the database */
-      if (fired.name === 'resync') {
-        rivalFilled.current = 3
-        repaintRival(3)
+      if (fired.name && fired.name in act) start(fired.name)
+    }
+    for (const k in act) if (act[k] > 0) act[k] = Math.max(0, act[k] - dt)
+
+    const raceEl = el('race')
+    const sabEl = el('sabotage')
+    const dailyEl = el('daily')
+    const hintEl = el('hint')
+    const coopEl = el('coop')
+    const racing = raceEl >= 0
+
+    /* ── your board: the race sprints, otherwise a calm solve ── */
+    const filled = Object.keys(player.current).length
+    const full = filled >= CD_EMPTY
+    if (!full && (racing || (hintEl < 0 && coopEl < 0))) {
+      fillAcc.current += dt
+      if (fillAcc.current > (racing ? 0.07 : 1.9)) {
+        fillAcc.current = 0
+        const c = nextCell()
+        if (c) place(c)
       }
     }
-    for (const k in act) if (act[k] > 0) act[k] -= dt
+    if (racing && full && !raceDone.current) {
+      raceDone.current = true
+      eloT.current = 1.6
+    }
+    if (full && !racing && eloT.current <= 0) {
+      resetAcc.current += dt
+      if (resetAcc.current > 1.4) {
+        resetAcc.current = 0
+        resetBoard()
+      }
+    } else resetAcc.current = 0
 
-    /* ── multiplayer presence: a real opponent keeps solving beside you ── */
-    const frenzy = demo || act.sabotage > 0 || act.resync > 0
-    rivalAcc.current += dt * (frenzy ? 4.2 : hovering.current ? 1.7 : 1)
-    if (rivalAcc.current > 1.25) {
+    /* ── the rival keeps solving the same puzzle beside you ── */
+    rivalAcc.current += dt
+    const rivalStep = racing ? 0.05 : hovering.current ? 0.7 : 1.25
+    if (rivalAcc.current > rivalStep) {
       rivalAcc.current = 0
-      rivalFilled.current = rivalFilled.current >= 24 ? 4 : rivalFilled.current + 1
+      if (racing) {
+        if (!raceDone.current && rivalFilled.current < 47) rivalFilled.current += 1
+      } else rivalFilled.current = rivalFilled.current >= 40 ? 6 : rivalFilled.current + 1
       repaintRival(rivalFilled.current)
     }
 
+    /* race bars + ≥90% peripheral aura alert */
+    youP.current = damp(youP.current, filled / CD_EMPTY, 8, dt)
+    rivalP.current = damp(rivalP.current, rivalFilled.current / CD_EMPTY, 8, dt)
+    const setBar = (m: THREE.Mesh | null, p: number) => {
+      if (!m) return
+      const w = Math.max(RACE_TRACK_W * p, 0.001)
+      m.scale.x = w
+      m.position.x = RACE_TRACK_L + w / 2
+    }
+    setBar(youBar.current, youP.current)
+    setBar(rivalBar.current, rivalP.current)
+    const auraOn = racing && !raceDone.current && rivalP.current >= 0.88
+    fadeTo(aura.current, auraOn ? 0.5 + Math.abs(Math.sin(T * 9)) * 0.45 : 0, 10, dt)
+
+    /* +15 ELO pops off the ranked pill when you win */
+    if (eloT.current > 0) eloT.current -= dt
+    if (eloPop.current) {
+      const k = 1 - Math.max(eloT.current, 0) / 1.6
+      const m = eloPop.current.material as THREE.MeshBasicMaterial
+      m.opacity = eloT.current > 0 ? Math.min(1, k * 6) * Math.min(1, (1 - k) * 2.5) : 0
+      eloPop.current.visible = m.opacity > 0.01
+      eloPop.current.position.y = 1.66 + k * 0.32
+    }
+    if (brand.current) {
+      const pop = eloT.current > 0 ? 1 + Math.abs(Math.sin(T * 7)) * 0.05 : 1 + (hovering.current ? 0.015 : 0)
+      brand.current.scale.setScalar(damp(brand.current.scale.x, pop, 10, dt))
+    }
+
     /* rival cursor hopping cell to cell */
-    hop.current.k = Math.min(1, hop.current.k + dt * 1.3)
+    hop.current.k = Math.min(1, hop.current.k + dt * (racing ? 3 : 1.3))
     if (hop.current.k >= 1) {
       hop.current.from.copy(hop.current.to)
       const e = EMPTY_CELLS[Math.floor(Math.random() * EMPTY_CELLS.length)]
@@ -1412,67 +2107,175 @@ function SudokuModel({ hovering, pulse, feature }: ModelProps) {
     if (rivalCursor.current) {
       const rr = THREE.MathUtils.lerp(hop.current.from.x, hop.current.to.x, hop.current.k)
       const cc = THREE.MathUtils.lerp(hop.current.from.y, hop.current.to.y, hop.current.k)
-      rivalCursor.current.position.x = (cc - 4) * (RIVAL_FACE / 9)
-      rivalCursor.current.position.y = (4 - rr) * (RIVAL_FACE / 9)
+      const [x, y] = cellXY(rr, cc, RIVAL_CELL)
+      rivalCursor.current.position.x = x
+      rivalCursor.current.position.y = y
     }
 
-    /* ── solver engine: hints land one mint digit at a time ── */
-    const solving = act.engine > 0 || (demo && demoT.current > 0.6)
-    if (solving) {
-      hintAcc.current += dt
-      if (hintAcc.current > 0.26) {
-        hintAcc.current = 0
-        if (hintIdx.current >= SUDOKU_HINTS.length) {
-          /* board complete — a fresh puzzle deals in */
-          hintIdx.current = 0
-          player.current = { ...SUDOKU_PLAYER_INIT }
-        } else {
-          const [r, c, v] = SUDOKU_HINTS[hintIdx.current]
-          hintIdx.current += 1
-          player.current[`${r},${c}`] = v
-        }
-        repaintMain()
+    /* ── mana reactor → Ink Splat (65) → refill → Keypad Scramble (90) →
+          the rival answers with Cleanse & Shield ── */
+    let manaTarget = 0.42 + Math.sin(T * 0.6) * 0.08
+    if (sabEl >= 0) {
+      if (sabEl < 0.6) manaTarget = 1
+      else if (sabEl < 1.1) manaTarget = 0.35
+      else if (sabEl < 1.7) manaTarget = 1
+      else if (sabEl < 2.8) manaTarget = 0.1
+      else manaTarget = 0.3
+    }
+    mana.current = damp(mana.current, manaTarget, sabEl >= 0 ? 7 : 2, dt)
+    if (manaSegs.current) {
+      const fullMana = mana.current > 0.96
+      manaSegs.current.children.forEach((c, i) => {
+        const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial
+        const lit = (i + 0.5) / MANA_SEGS <= mana.current
+        m.color.copy(lit ? (fullMana && Math.sin(T * 18 + i) > 0 ? MANA_FULL : MANA_ON) : MANA_OFF)
+      })
+    }
+    if (manaCore.current) {
+      const s = mana.current > 0.96 ? 1 + Math.abs(Math.sin(T * 10)) * 0.08 : 1
+      manaCore.current.scale.setScalar(damp(manaCore.current.scale.x, s, 12, dt))
+    }
+
+    if (shot.current) {
+      const flying = sabEl >= 0.6 && sabEl < 1.1
+      shot.current.visible = flying
+      if (flying) {
+        const u = (sabEl - 0.6) / 0.5
+        const a = (1 - u) * (1 - u)
+        const b = 2 * (1 - u) * u
+        const c = u * u
+        shot.current.position.set(
+          SHOT_FROM.x * a + SHOT_MID.x * b + SHOT_TO.x * c,
+          SHOT_FROM.y * a + SHOT_MID.y * b + SHOT_TO.y * c,
+          SHOT_FROM.z * a + SHOT_MID.z * b + SHOT_TO.z * c,
+        )
+        shot.current.rotation.z = T * 9
+        shot.current.scale.setScalar(0.7 + Math.sin(u * Math.PI) * 0.6)
       }
-    } else hintAcc.current = 0
-    if (engineScan.current) {
-      const em = engineScan.current.material as THREE.MeshBasicMaterial
-      em.opacity = damp(em.opacity, solving ? 0.22 : 0, 6, dt)
-      if (solving) engineScan.current.position.y = 1.12 - ((t.current * 1.1) % 1) * 2.24
-    }
-
-    /* ── rival feedback ── */
-    if (rival.current) {
-      rival.current.position.y = 0.5 + Math.sin(t.current * 0.9 + 1) * 0.04
-      rival.current.rotation.z = act.sabotage > 0 ? Math.sin(t.current * 26) * 0.02 : 0
-    }
-    if (rivalFace.current) {
-      const m = rivalFace.current.material as THREE.MeshBasicMaterial
-      const flash = act.resync > 0 ? 0.55 + Math.abs(Math.sin(t.current * 10)) * 0.45 : 1
-      m.opacity = damp(m.opacity, flash, 8, dt)
     }
     if (blots.current) {
-      const want = demo || act.sabotage > 0 ? 1 : 0
+      const want = sabEl >= 1.1 && sabEl < 2.85
       blots.current.children.forEach((c, i) => {
-        const s = damp(c.scale.x, want ? 1 : 0.001, 8, dt)
+        const s = damp(c.scale.x, want ? 1 : 0.001, want ? 14 : 6, dt)
         c.scale.setScalar(Math.max(s, 0.001))
-        c.rotation.z = Math.sin(t.current * 3 + i) * 0.2
+        c.rotation.z = Math.sin(T * 3 + i) * 0.2
       })
     }
+    if (rival.current) {
+      const hit = (sabEl >= 1.1 && sabEl < 1.4) || (sabEl >= 1.7 && sabEl < 2.0)
+      rival.current.position.y = 0.5 + Math.sin(T * 0.9 + 1) * 0.04
+      rival.current.rotation.z = hit ? Math.sin(T * 30) * 0.025 : 0
+    }
+    if (sabEl >= 1.7 && sabEl < 2.8) {
+      scrambleAcc.current += dt
+      if (scrambleAcc.current > 0.11 || !scrambled.current) {
+        scrambleAcc.current = 0
+        const order = [...IDENTITY_PAD]
+        for (let i = order.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1))
+          ;[order[i], order[j]] = [order[j], order[i]]
+        }
+        scrambled.current = true
+        repaintPad(order, true)
+      }
+    } else if (scrambled.current) {
+      scrambled.current = false
+      repaintPad(IDENTITY_PAD, false)
+    }
+    if (sweep.current) {
+      const on = sabEl >= 2.8 && sabEl < 3.5
+      if (on) sweep.current.position.y = RIVAL_FACE / 2 - ((sabEl - 2.8) / 0.7) * RIVAL_FACE
+      fadeTo(sweep.current, on ? 0.4 : 0, 12, dt)
+    }
 
-    /* ── P2P voice equalizer ── */
+    /* ── teaching hint: Hint lights up, the proving house glows, the
+          technique is named, then the digit lands ── */
+    const h = hintTarget.current
+    const hintOn = hintEl >= 0 && h !== null
+    if (hintOn && h) {
+      const [r, c] = h
+      const [x, y] = cellXY(r, c)
+      if (hintRow.current) hintRow.current.position.y = y
+      if (hintBox.current) {
+        const [bx, by] = cellXY(Math.floor(r / 3) * 3 + 1, Math.floor(c / 3) * 3 + 1)
+        hintBox.current.position.set(bx, by, hintBox.current.position.z)
+      }
+      if (hintRing.current) {
+        hintRing.current.position.set(x, y, hintRing.current.position.z)
+        hintRing.current.scale.setScalar(1 + Math.sin(T * 8) * 0.06)
+      }
+      if (hintLabel.current) {
+        const ly = r <= 1 ? y - SUDOKU_CELL * 1.15 : y + SUDOKU_CELL * 1.15
+        hintLabel.current.position.set(THREE.MathUtils.clamp(x, -0.62, 0.62), ly, hintLabel.current.position.z)
+      }
+      if (hintEl > 2.1 && !hintPlaced.current) {
+        hintPlaced.current = true
+        place(h)
+      }
+    }
+    const bandOn = hintOn && hintEl > 0.4 && hintEl < 3.0
+    fadeTo(hintRow.current, bandOn ? 0.2 : 0, 8, dt)
+    fadeTo(hintBox.current, bandOn ? 0.14 : 0, 8, dt)
+    fadeTo(hintRing.current, bandOn ? 0.95 : 0, 10, dt)
+    fadeTo(hintLabel.current, bandOn ? 1 : 0, 10, dt)
+    fadeTo(hintBtn.current, hintOn && hintEl < 2.4 ? 0.3 + Math.abs(Math.sin(T * 6)) * 0.3 : 0, 10, dt)
+
+    if (keyT.current > 0) keyT.current -= dt
+    fadeTo(keyFlash.current, keyT.current > 0 ? 0.32 : 0, 14, dt)
+
+    /* ── co-op: the partner pings Point-to-Cell, slides over, places ── */
+    const ct = coopTarget.current
+    const coopOn = coopEl >= 0 && ct !== null
+    if (coopOn && ct) {
+      const [x, y] = cellXY(ct[0], ct[1])
+      if (beacon.current) {
+        beacon.current.position.x = x
+        beacon.current.position.y = y
+        beacon.current.children.forEach((c, i) => {
+          if (i === 2) return
+          const ph = (coopEl * 1.4 + i * 0.5) % 1
+          c.scale.setScalar(0.6 + ph * 1.8)
+          ;((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (1 - ph) * 0.85
+        })
+      }
+      if (partnerCursor.current) {
+        const k = THREE.MathUtils.clamp(coopEl / 1.3, 0, 1)
+        const e = 1 - Math.pow(1 - k, 3)
+        partnerCursor.current.position.x = THREE.MathUtils.lerp(x - SUDOKU_CELL * 4, x, e)
+        partnerCursor.current.position.y = THREE.MathUtils.lerp(y + SUDOKU_CELL * 3, y, e)
+      }
+      if (coopEl > 1.6 && !coopPlaced.current) {
+        coopPlaced.current = true
+        place(ct, true)
+      }
+    }
+    if (beacon.current) beacon.current.visible = coopOn && coopEl < 3.0
+    fadeTo(partnerCursor.current, coopOn && coopEl < 3.0 ? 0.3 : 0, 10, dt)
+
+    /* ── voice equalizer ── */
     if (voiceBars.current) {
-      const energy = act.voice > 0 || demo ? 1 : hovering.current ? 0.55 : 0.28
+      const energy = coopEl >= 0 || racing ? 1 : hovering.current ? 0.55 : 0.28
       voiceBars.current.children.forEach((c, i) => {
-        const h = 0.35 + Math.abs(Math.sin(t.current * (5 + i * 0.7) + i)) * (0.9 * energy + 0.2)
-        c.scale.y = damp(c.scale.y, h, 10, dt)
+        const hh = 0.35 + Math.abs(Math.sin(T * (5 + i * 0.7) + i)) * (0.9 * energy + 0.2)
+        c.scale.y = damp(c.scale.y, hh, 10, dt)
       })
     }
 
-    /* ── ELO scoreboard pop ── */
-    if (hud.current) {
-      const pop =
-        act.elo > 0 || demo ? 1 + Math.abs(Math.sin(t.current * 6)) * 0.07 : 1 + (hovering.current ? 0.02 : 0)
-      hud.current.scale.setScalar(pop)
+    /* ── daily challenge: the week fills in, the streak badge pops ── */
+    if (days.current)
+      days.current.children.forEach((c, i) => {
+        const lit = dailyEl >= 0 ? dailyEl > 0.25 + i * 0.26 : i >= 2 && i <= 5
+        const s = damp(c.scale.x, lit ? 1 : 0.001, 12, dt)
+        c.scale.setScalar(Math.max(s, 0.001))
+      })
+    const todayLit = dailyEl >= 0 && dailyEl > 0.25 + 6 * 0.26
+    if (todayRing.current) todayRing.current.scale.setScalar(1 + Math.abs(Math.sin(T * 2.6)) * 0.22)
+    fadeTo(todayRing.current, todayLit ? 0 : 0.35 + Math.abs(Math.sin(T * 2.6)) * 0.45, 8, dt)
+    if (streak.current) {
+      const on = dailyEl > 2.0
+      const s = damp(streak.current.scale.x, on ? 1 + Math.sin(T * 6) * 0.03 : 0.001, on ? 12 : 6, dt)
+      streak.current.scale.setScalar(Math.max(s, 0.001))
+      streak.current.visible = s > 0.02
     }
 
     /* ── hover cell on the real board (ray → board-local 9×9) ── */
@@ -1486,14 +2289,14 @@ function SudokuModel({ hovering, pulse, feature }: ModelProps) {
         const tt = (0.05 - t3a.z) / den
         if (tt > 0) {
           tmpV2.copy(t3a).addScaledVector(t3b, tt)
-          const half = SUDOKU_FACE / 2
+          const half = SUDOKU_GRID / 2
           if (Math.abs(tmpV2.x) < half && Math.abs(tmpV2.y) < half) {
-            const c = Math.round(tmpV2.x / SUDOKU_CELL) + 4
-            const r = 4 - Math.round(tmpV2.y / SUDOKU_CELL)
-            hoverCell.current.set(r, c)
+            const c = THREE.MathUtils.clamp(Math.round(tmpV2.x / SUDOKU_CELL) + 4, 0, 8)
+            const r = THREE.MathUtils.clamp(4 - Math.round(tmpV2.y / SUDOKU_CELL), 0, 8)
+            const [x, y] = cellXY(r, c)
             highlight.current.visible = true
-            highlight.current.position.x = (c - 4) * SUDOKU_CELL
-            highlight.current.position.y = (4 - r) * SUDOKU_CELL
+            highlight.current.position.x = x
+            highlight.current.position.y = y
             inBoard = true
           }
         }
@@ -1506,126 +2309,254 @@ function SudokuModel({ hovering, pulse, feature }: ModelProps) {
     const amp = useUI.getState().workFocusOpen ? 0.26 : 0.1
     g.rotation.y = damp(g.rotation.y, reduced() ? 0 : p.x * amp, 3, dt)
     g.rotation.x = damp(g.rotation.x, reduced() ? 0 : -p.y * amp * 0.5, 3, dt)
-    g.position.y = 0.02 + Math.sin(t.current * 0.7) * 0.03
+    g.position.y = 0.02 + Math.sin(T * 0.7) * 0.03
   })
+
+  const fx = {
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  } as const
 
   return (
     <group>
-      {/* cool arena halo */}
+      {/* indigo arena halo */}
       <mesh position={[0, 0, -0.16]}>
-        <planeGeometry args={[4.6, 3.9]} />
-        <meshBasicMaterial
-          map={glow}
-          transparent
-          opacity={0.55}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
-        />
+        <planeGeometry args={[4.8, 4.0]} />
+        <meshBasicMaterial map={glow} opacity={0.6} blending={THREE.AdditiveBlending} {...fx} />
       </mesh>
 
       <group ref={board}>
-        {/* the real board plate */}
+        {/* your board */}
         <RoundedBox args={[2.34, 2.34, 0.08]} radius={0.06} smoothness={3}>
-          <meshStandardMaterial color="#0A1020" roughness={0.42} metalness={0.35} envMapIntensity={0.9} />
+          <meshStandardMaterial color={CD.bg} roughness={0.42} metalness={0.35} envMapIntensity={0.9} />
         </RoundedBox>
         <mesh position={[0, 0, 0.046]}>
           <planeGeometry args={[SUDOKU_FACE, SUDOKU_FACE]} />
           <meshBasicMaterial map={main.tex} toneMapped={false} />
         </mesh>
 
+        {/* opponent ≥90% aura alert */}
+        <mesh ref={aura} position={[0, 0, 0.06]} visible={false}>
+          <planeGeometry args={[2.74, 2.74]} />
+          <meshBasicMaterial map={auraTex} opacity={0} blending={THREE.AdditiveBlending} {...fx} />
+        </mesh>
+
         {/* hovered cell */}
         <mesh ref={highlight} position={[0, 0, 0.052]} visible={false}>
           <planeGeometry args={[SUDOKU_CELL - 0.02, SUDOKU_CELL - 0.02]} />
-          <meshBasicMaterial color={VIOLET} transparent opacity={0.24} depthWrite={false} toneMapped={false} />
+          <meshBasicMaterial color={CD.accent} opacity={0.24} {...fx} />
         </mesh>
 
-        {/* solver-engine sweep */}
-        <mesh ref={engineScan} position={[0, 1.12, 0.054]}>
-          <planeGeometry args={[SUDOKU_FACE, 0.05]} />
-          <meshBasicMaterial
-            color={MINT}
-            transparent
-            opacity={0}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            toneMapped={false}
-          />
+        {/* teaching hint: proving row + box, target ring, technique label */}
+        <mesh ref={hintRow} position={[0, 0, 0.05]} visible={false}>
+          <planeGeometry args={[SUDOKU_GRID, SUDOKU_CELL]} />
+          <meshBasicMaterial color={CD.accent} opacity={0} blending={THREE.AdditiveBlending} {...fx} />
+        </mesh>
+        <mesh ref={hintBox} position={[0, 0, 0.051]} visible={false}>
+          <planeGeometry args={[SUDOKU_CELL * 3, SUDOKU_CELL * 3]} />
+          <meshBasicMaterial color={CD.accent} opacity={0} blending={THREE.AdditiveBlending} {...fx} />
+        </mesh>
+        <mesh ref={hintRing} position={[0, 0, 0.056]} visible={false}>
+          <planeGeometry args={[SUDOKU_CELL * 1.08, SUDOKU_CELL * 1.08]} />
+          <meshBasicMaterial map={ringTex} opacity={0} {...fx} />
+        </mesh>
+        <mesh ref={hintLabel} position={[0, 0, 0.2]} visible={false} renderOrder={5}>
+          <planeGeometry args={[0.95, 0.1484]} />
+          <meshBasicMaterial map={hintTexs[0]} opacity={0} {...fx} />
         </mesh>
 
-        {/* a rival's board, angled beside yours — live multiplayer */}
-        <group ref={rival} position={[1.62, 0.5, -0.55]} rotation={[0.03, -0.5, 0]}>
+        {/* co-op: partner's Point-to-Cell beacon + cursor */}
+        <group ref={beacon} position={[0, 0, 0.058]} visible={false}>
+          {[0, 1].map((i) => (
+            <mesh key={i}>
+              <ringGeometry args={[0.1, 0.115, 40]} />
+              <meshBasicMaterial color={CD.info} opacity={0} {...fx} />
+            </mesh>
+          ))}
+          <mesh>
+            <circleGeometry args={[0.03, 20]} />
+            <meshBasicMaterial color={CD.info} toneMapped={false} />
+          </mesh>
+        </group>
+        <mesh ref={partnerCursor} position={[0, 0, 0.054]} visible={false}>
+          <planeGeometry args={[SUDOKU_CELL - 0.02, SUDOKU_CELL - 0.02]} />
+          <meshBasicMaterial color={CD.info} opacity={0} {...fx} />
+        </mesh>
+
+        {/* header: logo · wordmark · ranked pill */}
+        <mesh ref={brand} position={[0, 1.62, 0.05]}>
+          <planeGeometry args={[2.24, 0.28]} />
+          <meshBasicMaterial map={brandTex} transparent toneMapped={false} />
+        </mesh>
+        <mesh ref={eloPop} position={[0.74, 1.66, 0.14]} visible={false} renderOrder={5}>
+          <planeGeometry args={[0.5, 0.19]} />
+          <meshBasicMaterial map={eloTex} opacity={0} {...fx} />
+        </mesh>
+
+        {/* live race bars */}
+        <mesh position={[0, 1.4, 0.05]}>
+          <planeGeometry args={[2.24, 0.14]} />
+          <meshBasicMaterial map={raceTex} transparent toneMapped={false} />
+        </mesh>
+        <mesh ref={youBar} position={[RACE_TRACK_L, 1.4 + RACE_YOU_Y, 0.055]}>
+          <planeGeometry args={[1, 0.022]} />
+          <meshBasicMaterial color={CD.accent} toneMapped={false} />
+        </mesh>
+        <mesh ref={rivalBar} position={[RACE_TRACK_L, 1.4 + RACE_RIVAL_Y, 0.055]}>
+          <planeGeometry args={[1, 0.022]} />
+          <meshBasicMaterial color={CD.opp} toneMapped={false} />
+        </mesh>
+
+        {/* in-game strip: difficulty · timer · hearts · Quit */}
+        <mesh position={[0, 1.245, 0.05]}>
+          <planeGeometry args={[2.24, 0.175]} />
+          <meshBasicMaterial map={stripTex} transparent toneMapped={false} />
+        </mesh>
+
+        {/* Daily Challenge card */}
+        <mesh position={[0, -1.4, 0.05]}>
+          <planeGeometry args={[DAILY_W, DAILY_H]} />
+          <meshBasicMaterial map={dailyTex} transparent toneMapped={false} />
+        </mesh>
+        <group ref={days} position={[0, -1.4, 0.056]}>
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+            const [u, v] = dailyUV(DAY_X(i), DAY_Y)
+            return (
+              <mesh key={i} position={[u, v, 0]} scale={0.001}>
+                <planeGeometry args={[0.104, 0.104]} />
+                <meshBasicMaterial map={dayDoneTex} {...fx} />
+              </mesh>
+            )
+          })}
+        </group>
+        <mesh
+          ref={todayRing}
+          position={[dailyUV(DAY_X(6), DAY_Y)[0], -1.4 + dailyUV(DAY_X(6), DAY_Y)[1], 0.058]}
+        >
+          <ringGeometry args={[0.058, 0.066, 40]} />
+          <meshBasicMaterial color={CD.opp} opacity={0} {...fx} />
+        </mesh>
+        <mesh
+          ref={streak}
+          position={[dailyUV(470, 88)[0], -1.4 + dailyUV(470, 88)[1], 0.07]}
+          scale={0.001}
+          visible={false}
+        >
+          <planeGeometry args={[0.5, 0.078]} />
+          <meshBasicMaterial map={streakTex} {...fx} />
+        </mesh>
+
+        {/* the rival's board, angled beside yours — same puzzle, live */}
+        <group ref={rival} position={[-1.62, 0.5, -0.55]} rotation={[0.03, 0.5, 0]}>
           <RoundedBox args={[1.36, 1.36, 0.07]} radius={0.05} smoothness={3}>
             <meshStandardMaterial color="#080D1A" roughness={0.5} metalness={0.3} envMapIntensity={0.7} />
           </RoundedBox>
-          <mesh ref={rivalFace} position={[0, 0, 0.042]}>
+          <mesh position={[0, 0, 0.042]}>
             <planeGeometry args={[RIVAL_FACE, RIVAL_FACE]} />
-            <meshBasicMaterial map={rivalCv.tex} transparent opacity={1} toneMapped={false} />
+            <meshBasicMaterial map={rivalCv.tex} toneMapped={false} />
           </mesh>
           <mesh ref={rivalCursor} position={[0, 0, 0.047]}>
-            <planeGeometry args={[RIVAL_FACE / 9 - 0.008, RIVAL_FACE / 9 - 0.008]} />
-            <meshBasicMaterial color={AMBER} transparent opacity={0.22} depthWrite={false} toneMapped={false} />
+            <planeGeometry args={[RIVAL_CELL - 0.008, RIVAL_CELL - 0.008]} />
+            <meshBasicMaterial color={CD.opp} opacity={0.22} {...fx} />
           </mesh>
-          {/* ink-splash sabotage blots */}
+          {/* Ink Splat blots */}
           <group ref={blots}>
             {[
               [-0.28, 0.22],
               [0.3, -0.12],
               [0.04, 0.34],
+              [-0.12, -0.3],
             ].map(([x, y], i) => (
               <mesh key={i} position={[x, y, 0.05]} scale={0.001}>
-                <planeGeometry args={[0.21, 0.21]} />
-                <meshBasicMaterial map={blotTex} transparent toneMapped={false} depthWrite={false} />
+                <planeGeometry args={[0.32, 0.32]} />
+                <meshBasicMaterial map={inkTex} {...fx} />
+              </mesh>
+            ))}
+          </group>
+          {/* Cleanse & Shield sweep */}
+          <mesh ref={sweep} position={[0, 0, 0.054]} visible={false}>
+            <planeGeometry args={[RIVAL_FACE, 0.12]} />
+            <meshBasicMaterial color={CD.opp} opacity={0} blending={THREE.AdditiveBlending} {...fx} />
+          </mesh>
+          <mesh position={[0, 0.8, 0.01]}>
+            <planeGeometry args={[1.26, 0.177]} />
+            <meshBasicMaterial map={tagTex} transparent toneMapped={false} />
+          </mesh>
+          {/* rival keypad — Keypad Scramble target */}
+          <mesh position={[0, -0.8, 0.01]}>
+            <planeGeometry args={[1.26, 0.1575]} />
+            <meshBasicMaterial map={padCv.tex} transparent toneMapped={false} />
+          </mesh>
+        </group>
+
+        {/* voice + spectators pill, under the rival */}
+        <group position={[-1.62, -1.0, -0.25]} rotation={[0, 0.45, 0]}>
+          <mesh>
+            <planeGeometry args={[VOICE_W, VOICE_H]} />
+            <meshBasicMaterial map={voiceTex} transparent toneMapped={false} />
+          </mesh>
+          <group ref={voiceBars} position={[0, 0, 0.012]}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <mesh key={i} position={[((176 + i * 22) / 512 - 0.5) * VOICE_W, 0, 0]}>
+                <boxGeometry args={[0.022, 0.09, 0.008]} />
+                <meshBasicMaterial color={CD.info} toneMapped={false} />
               </mesh>
             ))}
           </group>
         </group>
 
-        {/* control strip: difficulty · timer · lives · exit */}
-        <mesh position={[0, 1.27, 0.05]}>
-          <planeGeometry args={[2.24, 0.2]} />
-          <meshBasicMaterial map={controlTex} transparent toneMapped={false} />
-        </mesh>
-
-        {/* you vs rival scoreboard */}
-        <mesh ref={hud} position={[0, 1.52, 0.05]}>
-          <planeGeometry args={[2.24, 0.28]} />
-          <meshBasicMaterial map={hudTex} transparent toneMapped={false} />
-        </mesh>
-
-        {/* numpad with remaining counts */}
-        <mesh position={[0, -1.32, 0.05]}>
-          <planeGeometry args={[2.2, 0.32]} />
-          <meshBasicMaterial map={padTex} transparent toneMapped={false} />
-        </mesh>
-
-        {/* P2P voice pill (multiplayer channel) */}
-        <mesh position={[0, -1.65, 0.05]}>
-          <planeGeometry args={[1.3, 0.24]} />
-          <meshBasicMaterial map={voiceTex} transparent toneMapped={false} />
-        </mesh>
-        <group ref={voiceBars} position={[0.18, -1.65, 0.07]}>
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <mesh key={i} position={[i * 0.075, 0, 0]}>
-              <boxGeometry args={[0.028, 0.11, 0.01]} />
-              <meshBasicMaterial color={MINT} toneMapped={false} />
-            </mesh>
-          ))}
+        {/* side tool panel: tools + 3×3 keypad */}
+        <group position={[1.6, 0.1, -0.5]} rotation={[0.02, -0.45, 0]}>
+          <RoundedBox args={[1.12, 1.55, 0.05]} radius={0.05} smoothness={3}>
+            <meshStandardMaterial color={CD.panel} roughness={0.45} metalness={0.3} envMapIntensity={0.8} />
+          </RoundedBox>
+          <mesh position={[0, 0, 0.027]}>
+            <planeGeometry args={[PANEL_W, PANEL_H]} />
+            <meshBasicMaterial map={panelTex} toneMapped={false} />
+          </mesh>
+          <mesh ref={hintBtn} position={[PANEL_HINT[0], PANEL_HINT[1], 0.031]} visible={false}>
+            <planeGeometry args={[0.19, 0.19]} />
+            <meshBasicMaterial color={CD.opp} opacity={0} blending={THREE.AdditiveBlending} {...fx} />
+          </mesh>
+          <mesh ref={keyFlash} position={[0, 0, 0.031]} visible={false}>
+            <planeGeometry args={[(PANEL_KEY_W / 512) * PANEL_W, (158 / 720) * PANEL_H]} />
+            <meshBasicMaterial color={CD.accent} opacity={0} blending={THREE.AdditiveBlending} {...fx} />
+          </mesh>
         </group>
+
+        {/* mana reactor, under the tool panel */}
+        <group position={[1.6, -1.0, -0.25]} rotation={[0, -0.45, 0]}>
+          <mesh position={[0, 0, -0.01]}>
+            <circleGeometry args={[0.3, 48]} />
+            <meshBasicMaterial color={CD.bg} toneMapped={false} />
+          </mesh>
+          <mesh ref={manaCore}>
+            <circleGeometry args={[0.17, 40]} />
+            <meshBasicMaterial map={manaTex} transparent toneMapped={false} />
+          </mesh>
+          <group ref={manaSegs}>
+            {Array.from({ length: MANA_SEGS }, (_, i) => {
+              const a = Math.PI / 2 - (i / MANA_SEGS) * Math.PI * 2
+              return (
+                <mesh key={i} position={[Math.cos(a) * 0.235, Math.sin(a) * 0.235, 0.005]} rotation={[0, 0, a]}>
+                  <boxGeometry args={[0.06, 0.036, 0.012]} />
+                  <meshBasicMaterial color={CD.border} toneMapped={false} />
+                </mesh>
+              )
+            })}
+          </group>
+        </group>
+
+        {/* the Ink Splat in flight, reactor → rival */}
+        <mesh ref={shot} visible={false} renderOrder={6}>
+          <planeGeometry args={[0.2, 0.2]} />
+          <meshBasicMaterial map={inkTex} {...fx} />
+        </mesh>
 
         {/* locator lives inside the board's parallax group, so it tracks the
             same tilt the features are rendered with */}
-        <HotspotRing
-          color={CYAN}
-          anchors={[
-            [0, 1.52, 0.14, 0.6], // ELO scoreboard — rank + match sync
-            [1.62, 0.5, -0.3, 0.72], // rival board — ink-splash sabotage
-            [0.37, -1.65, 0.08, 0.3], // P2P voice channel
-            [0, 0.02, 0.12, 1.2], // main board — solver engine
-            [0, 1.27, 0.08, 0.5], // control strip — reconnect / resync
-          ]}
-          feature={feature}
-        />
+        <HotspotRing color={CD.accent} anchors={CODOKU_HOTSPOTS} feature={feature} />
       </group>
     </group>
   )
@@ -2410,7 +3341,7 @@ const smoothstep = (a: number, b: number, x: number) => {
   return k * k * (3 - 2 * k)
 }
 
-const MODELS = [JobFlowModel, SudokuModel, NapTripModel]
+const MODELS = [JobFlowModel, CodokuModel, NapTripModel]
 const pulseNow = () => scrollStore.modelPulse
 
 /**
@@ -2453,7 +3384,7 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
 
     /* turntable integration — idle drift, settle-snap (was the slab carousel) */
     if (!car.dragging) {
-      const idle = car.interacted ? 0 : 0.035
+      const idle = car.interacted || reduced() ? 0 : 0.035
       car.spin = damp(car.spin, idle, 0.8, dt)
       const tweening = gsap.isTweening(car)
       if (!tweening && car.interacted && Math.abs(car.spin) < 0.06) {

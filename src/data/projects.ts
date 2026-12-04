@@ -1,6 +1,6 @@
 /**
  * Featured work — the three flagship projects only (per user request):
- * JobFlow AI, Sudoku Showdown and NapTrip.
+ * JobFlow AI, Co-doku and NapTrip.
  * `tech`/`features` power the focus-mode detail panel; feature copy is
  * sourced from each project's GitHub README.
  * `tone` drives each slab's procedural gradient cover (no image assets);
@@ -19,7 +19,8 @@ export interface Project {
   tech: string[]
   /** headline features shown in the focus detail panel */
   features: string[]
-  href: string
+  /** public source repo — omit when the repo is private */
+  href?: string
   demo?: string
   tone: [string, string] // gradient stops
   ink: string // big numeral color on the cover
@@ -50,20 +51,19 @@ export const PROJECTS: Project[] = [
   {
     id: 'sudoku-online',
     index: '02',
-    title: 'Sudoku Showdown',
+    title: 'Co-doku',
     year: '2025',
     tags: ['realtime', 'websockets', 'webrtc', 'elo-ranks'],
     description:
-      'Real-time multiplayer Sudoku — ELO matchmaking, P2P voice chat, live spectating and mana-powered sabotage abilities served over WebSockets.',
-    tech: ['React 19 + Vite', 'WebSockets', 'WebRTC P2P Voice', 'Supabase Auth & DB', 'Tailwind v4', 'Zustand'],
+      'Competitive multiplayer Sudoku hub — speed races, ranked ELO, co-op and mana-powered sabotage over WebSockets, plus a global daily challenge, teaching hints and an offline-ready solo mode.',
+    tech: ['React 19 + Vite', 'WebSockets', 'WebRTC P2P Voice', 'Supabase Auth & DB', 'Tailwind v4', 'PWA · offline'],
     features: [
-      'ELO matchmaking across 7 rank tiers — Bronze up to Grandmaster, default 1450 (Diamond IV)',
-      'Mana & combo-powered sabotages: Ink Splash, Keypad Scramble, Cleanse Shield',
-      'WebRTC peer-to-peer voice chat + live spectator streaming of both boards',
-      'Full sudoku engine — pencil marks with smart notes auto-removal, undo/redo, strikes',
-      '15-second disconnect grace with cached-room auto reconnection and board resync',
+      'Speed Race for 2–4+ players on one puzzle, ranked ELO matchmaking (±15) up to Grandmaster and head-to-head rivalries',
+      'Mana reactor charged by combos — Ink Splat, Keypad Scramble and Cleanse & Shield abilities',
+      'Global Daily Challenge — one fresh puzzle every midnight, a 7-day streak calendar and a daily leaderboard',
+      'Teaching hints that explain the next logical step, from Naked Singles up to X-Wing and Swordfish',
+      'Two-player co-op on a shared grid with Point-to-Cell beacons, WebRTC voice and live spectating',
     ],
-    href: 'https://github.com/TanvirHasanHridoy/Sudoku-Online',
     demo: 'https://co-doku.devhridoy.site',
     tone: ['#0A0A0E', '#2439E0'],
     ink: '#F0F1FA',

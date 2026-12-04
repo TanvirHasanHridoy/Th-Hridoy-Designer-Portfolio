@@ -5,6 +5,7 @@ import { useHoverSounds } from './hooks/useHoverSounds'
 import { useThemeSync } from './hooks/useThemeSync'
 import { useSectionTracking } from './hooks/useSectionTracking'
 import CustomCursor from './components/cursor/CustomCursor'
+import ErrorBoundary from './components/ui/ErrorBoundary'
 import Grain from './components/ui/Grain'
 import Header from './components/layout/Header'
 import MenuOverlay from './components/layout/MenuOverlay'
@@ -35,6 +36,7 @@ export default function App() {
   const ready = useUI((s) => s.ready)
   const soundOn = useUI((s) => s.soundOn)
   const portalOpen = useUI((s) => s.portalOpen)
+  const setSceneFailed = useUI((s) => s.setSceneFailed)
 
   useSmoothScroll(!ready || portalOpen)
   useAmbientAudio(soundOn)
@@ -47,7 +49,10 @@ export default function App() {
       <a className="skip-link" href="#work">
         Skip to selected works
       </a>
-      <SceneCanvas />
+      {/* no WebGL → no scene, but every word of the page still renders */}
+      <ErrorBoundary label="webgl scene" onFail={() => setSceneFailed(true)}>
+        <SceneCanvas />
+      </ErrorBoundary>
       <Grain />
       <CustomCursor />
       <Header />

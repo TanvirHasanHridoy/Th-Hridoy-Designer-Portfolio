@@ -359,8 +359,17 @@ button:focus-visible .roll-stack {  transform: translateY(-50%);
   0%, 100% { transform: scale(1); opacity: 0.62; }
   50% { transform: scale(1.22); opacity: 1; }
 }
+/* reduced motion: no looping decoration, state changes land instantly */
 @media (prefers-reduced-motion: reduce) {
-  .locator-cue-icon { animation: none; opacity: 1; }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  .locator-cue-icon { opacity: 1; }
 }
 
 /* mobile tech-stack carousel — snap the cards, hide the native bar */

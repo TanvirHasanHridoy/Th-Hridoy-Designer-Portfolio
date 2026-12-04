@@ -43,8 +43,13 @@ export const PROFILE = {
 } as const
 
 /**
- * Contact form endpoint. The footer posts to this URL directly, so the site
- * never ships a personal email address in HTML, JS, or a `mailto:` link.
+ * Public contact address, shown in the footer. Assembled at runtime so the
+ * plain address never sits in the HTML or bundle for simple scrapers.
+ */
+export const contactEmail = (): string => ['th.hridoy2021', 'gmail.com'].join('@')
+
+/**
+ * Contact form endpoint. The footer posts to this URL directly.
  * Use a form service endpoint (Formspree/Web3Forms/Basin) or your own
  * serverless handler. Leave unset to keep the form in wire-me mode; the
  * submit button stays disabled and LinkedIn remains the fallback.

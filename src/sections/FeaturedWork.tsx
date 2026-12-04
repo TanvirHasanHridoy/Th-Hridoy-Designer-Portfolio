@@ -16,7 +16,7 @@ const TAU = Math.PI * 2
 /** feature-row index → model action name (`scrollStore.modelAction`) */
 const FEATURE_ACTIONS: Record<ProjectId, string[]> = {
   'job-flow': ['score', 'chips', 'doc', 'kanban', 'pdf'],
-  'sudoku-online': ['elo', 'sabotage', 'voice', 'engine', 'resync'],
+  'sudoku-online': ['race', 'sabotage', 'daily', 'hint', 'coop'],
   'naptrip': ['alarm', 'sprint', 'arrivals', 'pin', 'favourites'],
 }
 
@@ -75,6 +75,7 @@ export default function FeaturedWork() {
   const focusIndex = useUI((s) => s.workFocusIndex)
   const focusOpen = useUI((s) => s.workFocusOpen)
   const modelHover = useUI((s) => s.modelHover)
+  const sceneFailed = useUI((s) => s.sceneFailed)
   const stageRef = useRef<HTMLDivElement>(null)
   const stripRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -92,6 +93,8 @@ export default function FeaturedWork() {
   const goTo = (i: number) => {
     if (i !== featuredIndex) playCue('switch')
     tweenAngleTo(i)
+    /* the canvas normally reports which object fronts; without it, do it here */
+    if (sceneFailed) useUI.getState().setFeaturedIndex(i)
     if (useUI.getState().workFocusOpen) useUI.getState().openFocus(i)
     scrollStore.hotspot = null
     setHasInteracted(true)
@@ -371,15 +374,17 @@ export default function FeaturedWork() {
           </div>
           <p className="hidden max-w-[36ch] pb-2 text-sm leading-relaxed text-muted md:block">
             {focusOpen
-              ? 'Focus mode — drag the object to rotate, scroll to zoom, tap it to replay its demo, Esc to close.'
-              : 'Three flagship builds as live 3D objects — drag to spin the ring, tap one to open.'}
+              ? (sceneFailed ? 'Project details — arrow keys switch projects, Esc to close.' : 'Focus mode — drag the object to rotate, scroll to zoom, tap it to replay its demo, Esc to close.')
+              : sceneFailed
+                ? 'Three flagship builds — browse them below and open one for the details.'
+                : 'Three flagship builds as live 3D objects — drag to spin the ring, tap one to open.'}
           </p>
         </div>
 
         {/* ARENA — drag surface over the object ring */}
         <div
           ref={arenaRef}
-          data-cursor={modelHover || focusOpen || !hasInteracted ? 'DRAG' : ''}
+          data-cursor={!sceneFailed && (modelHover || focusOpen || !hasInteracted) ? 'DRAG' : ''}
           data-cursor-variant="drag"
           data-sfx="none"
           className="relative flex-1 touch-pan-y select-none"
@@ -397,8 +402,19 @@ export default function FeaturedWork() {
           }
           onBlur={() => setArenaKeyboard(false)}
         >
+          {/* no WebGL: no objects to tap, so offer the detail panel directly */}
+          {sceneFailed && !focusOpen && (
+            <button
+              type="button"
+              onClick={() => useUI.getState().openFocus(featuredIndex)}
+              className="pill btn-sweep btn-blank !absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 !px-6 !py-3.5"
+            >
+              View {idleProject.title} details
+            </button>
+          )}
           {/* fronted-object reticle hint */}
           <div
+            hidden={sceneFailed}
             className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed"
             style={{
               width: 'min(26vw, 170px)',
@@ -414,6 +430,7 @@ export default function FeaturedWork() {
             aria-hidden
           />
           <div
+            hidden={sceneFailed}
             className="pointer-events-none absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-2 eyebrow"
             style={{
               opacity:
@@ -484,11 +501,13 @@ export default function FeaturedWork() {
 
             <div className="flex min-h-[42px] w-full items-center gap-2.5 md:min-h-[46px] md:w-auto">
               <OpenProjectButton project={idleProject} />
-              <ProjectGithubButton
-                label="GitHub"
-                href={idleProject.href}
-                title={idleProject.title}
-              />
+              {idleProject.href && (
+                <ProjectGithubButton
+                  label="GitHub"
+                  href={idleProject.href}
+                  title={idleProject.title}
+                />
+              )}
             </div>
           </div>
 
@@ -806,17 +825,19 @@ function FocusPanel({
 
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
           <OpenProjectButton project={project} />
-          <a
-            href={project.href}
-            target="_blank"
-            rel="noreferrer"
-            data-cursor-variant="magnetic"
-            data-cursor="CODE"
-            className="pill !px-5 !py-3.5 !text-[0.9rem]"
-          >
-            View source
-            <GithubMark />
-          </a>
+          {project.href && (
+            <a
+              href={project.href}
+              target="_blank"
+              rel="noreferrer"
+              data-cursor-variant="magnetic"
+              data-cursor="CODE"
+              className="pill !px-5 !py-3.5 !text-[0.9rem]"
+            >
+              View source
+              <GithubMark />
+            </a>
+          )}
         </div>
 
         <p className="eyebrow mt-4 hidden sm:block" style={{ opacity: 0.7 }}>

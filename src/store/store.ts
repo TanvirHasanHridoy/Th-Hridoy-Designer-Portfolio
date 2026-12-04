@@ -20,6 +20,10 @@ interface UIState {
   ready: boolean
   setReady: (v: boolean) => void
 
+  /** WebGL could not start — the page runs text-only */
+  sceneFailed: boolean
+  setSceneFailed: (v: boolean) => void
+
   menuOpen: boolean
   setMenuOpen: (v: boolean) => void
 
@@ -75,6 +79,9 @@ interface UIState {
 export const useUI = create<UIState>((set) => ({
   ready: false,
   setReady: (v) => set({ ready: v }),
+
+  sceneFailed: false,
+  setSceneFailed: (v) => set({ sceneFailed: v }),
 
   menuOpen: false,
   setMenuOpen: (v) => set({ menuOpen: v }),
