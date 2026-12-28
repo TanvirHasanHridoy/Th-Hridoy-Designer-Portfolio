@@ -254,6 +254,13 @@ src/canvas/ProjectModels.tsx, src/sections/FeaturedWork.tsx, src/components/layo
 ### G. Still queued (user-supplied)
 - Nothing. The portrait slot was removed on purpose (no photo or CV on the site), and the footer form posts to Formspree by default (`CONTACT_ENDPOINT` in `src/data/profile.ts`; `VITE_CONTACT_ENDPOINT` overrides it). JobFlow's repo is private: don't link it. JobFlow uses DeepSeek, Gemini, OpenRouter and GWDG's SAIA. Later sections that say otherwise are history.
 
+### H. Content and navigation rework (2026-12-29, wins over older sections)
+- Page order is hero, work, about, lab, contact. `SECTIONS` in `useSectionTracking.ts` maps each anchor to its camera framing.
+- From 900px the header shows section links (`src/data/navigation.ts`); below that, "Let's talk" and the menu card.
+- The labs portal, tech-stack carousel, status badges and "Say hi!" button were removed. The hero sculpture shows in the hero only.
+- The sound switch lives in the Lab, and in the header while sound is on.
+- The email address appears only in the privacy notice.
+
 ## 5. UPDATE - Featured Work responsive review: models + card consistency (2026-10-22, session 5)
 
 ### A. Review scope
