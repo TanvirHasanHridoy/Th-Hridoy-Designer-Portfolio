@@ -171,7 +171,8 @@ User request: "This should be a developer portfolio. Dedicated section about me 
 
 ### C. Sound fix (root cause + rewrite)
 - Bug: main.tsx has StrictMode ? first mount created the AudioContext, unmount DISPOSED (closed) it, remount reused the closed ref (mbRef.current ??= createAmbience() never recreated) ? toggle played into a dead context = permanent silence in dev; autoplay-suspend insurance missing entirely.
-- useAmbientAudio.ts rewritten: fresh ctx per enable (effect keyed on enabled, dispose+null in cleanup), start()/stop() guard ctx.state === 'closed', esume().catch(() => {}), one-shot pointerdown re-arm listener while enabled, master target 0.035 ? 0.06.
+- useAmbientAudio.ts rewritten: fresh ctx per enable (effect keyed on enabled, dispose+null in cleanup), start()/stop() guard ctx.state === 'closed', 
+esume().catch(() => {}), one-shot pointerdown re-arm listener while enabled, master target 0.035 ? 0.06.
 - Verified end-to-end headless (instrumented window.AudioContext via addInitScript): exactly **1 context, state "running"**, toggle label flips ON, 0 console errors.
 
 ### D. Featured Work idle strip card � same size for all three projects
@@ -251,8 +252,7 @@ src/components/cursor/CustomCursor.tsx, src/canvas/HeroArtifact.tsx, src/canvas/
 src/canvas/ProjectModels.tsx, src/sections/FeaturedWork.tsx, src/components/layout/PortalOverlay.tsx, src/components/layout/MenuOverlay.tsx, src/App.tsx, src/styles/index.css, HANDBOOK.md.
 
 ### G. Still queued (user-supplied)
-- `public/portrait.jpg` for the About id-card (monogram fallback is live).
-- `VITE_CONTACT_ENDPOINT` (see §8B) to activate the footer form; submit stays disabled + LinkedIn fallback until set.
+- Nothing. The portrait slot was removed on purpose (no photo or CV on the site), and the footer form posts to Formspree by default (`CONTACT_ENDPOINT` in `src/data/profile.ts`; `VITE_CONTACT_ENDPOINT` overrides it). JobFlow's repo is private: don't link it. JobFlow uses DeepSeek, Gemini, OpenRouter and GWDG's SAIA. Later sections that say otherwise are history.
 
 ## 5. UPDATE - Featured Work responsive review: models + card consistency (2026-10-22, session 5)
 

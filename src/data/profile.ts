@@ -9,12 +9,6 @@ export const PROFILE = {
   name: 'S M Tanvir Hasan Hridoy',
   alias: 'thridoy°',
   role: 'Full-Stack Developer',
-  /**
-   * Portrait — drop the photo into `public/` keeping this filename
-   * (`public/portrait.jpg`). If the file is missing, the About card
-   * automatically falls back to the monogram tile, so nothing breaks.
-   */
-  photo: '/portrait.jpg',
   location: 'Chemnitz, Germany',
   timezone: 'Europe/Berlin · CET / CEST',
   /**
@@ -24,7 +18,8 @@ export const PROFILE = {
    */
   tagline:
     'Full-stack web apps with real-time 3D — typed TypeScript cores, live multiplayer services and interfaces that stay fast.',
-  openTo: 'Open to Working-Student & Entry-Level roles in Germany',
+  openTo: 'Open to working-student and entry-level roles in Germany',
+  roles: ['Software developer', 'Software engineer', 'IT specialist'],
   links: {
     github: 'https://github.com/TanvirHasanHridoy',
     linkedin: 'https://www.linkedin.com/in/th-hridoy/',
@@ -49,17 +44,14 @@ export const PROFILE = {
 export const contactEmail = (): string => ['th.hridoy2021', 'gmail.com'].join('@')
 
 /**
- * Contact form endpoint. The footer posts to this URL directly.
- * Use a form service endpoint (Formspree/Web3Forms/Basin) or your own
- * serverless handler. Leave unset to keep the form in wire-me mode; the
- * submit button stays disabled and LinkedIn remains the fallback.
- *
- * Local:  VITE_CONTACT_ENDPOINT=https://formspree.io/f/xxxxxxx
- * Vercel: Project Settings -> Environment Variables -> same name.
+ * Contact form endpoint. The footer posts JSON to this URL directly. A
+ * Formspree form ID is public by design (it is visible in every submission),
+ * so the live one is the default; set VITE_CONTACT_ENDPOINT to override it.
  */
-export const CONTACT_ENDPOINT = (import.meta.env.VITE_CONTACT_ENDPOINT ?? '').trim()
+export const CONTACT_ENDPOINT =
+  (import.meta.env.VITE_CONTACT_ENDPOINT ?? '').trim() || 'https://formspree.io/f/mzegovrk'
 
-/** tech stack — categorized. Only tools actually used in the public repos. */
+/** tech stack — categorized. Only tools actually used in the projects. */
 export const STACK: Array<{ title: string; note: string; items: string[] }> = [
   {
     title: 'Languages',
@@ -89,7 +81,7 @@ export const STACK: Array<{ title: string; note: string; items: string[] }> = [
   {
     title: 'AI & Integrations',
     note: 'applied LLM',
-    items: ['DeepSeek API', 'LLM classification', 'VBB / HAFAS Transit APIs'],
+    items: ['DeepSeek', 'Gemini', 'OpenRouter', 'SAIA (GWDG)', 'VBB / HAFAS Transit APIs'],
   },
   {
     title: 'Motion & 3D',
@@ -125,7 +117,7 @@ export const TIMELINE: Array<{
     year: '2025',
     title: 'Flagship builds — JobFlow AI · co-doku · NapTrip',
     org: 'Freelance / personal',
-    text: 'Shipped three complete products end-to-end: an AI CV-tailoring engine with deterministic ATS match scoring (Next.js + DeepSeek + Prisma), a realtime multiplayer sudoku hub with ELO matchmaking and WebRTC voice, and an Expo travel companion with geofenced alarms.',
+    text: 'Shipped three complete products end-to-end: an AI CV-tailoring engine with deterministic ATS match scoring (Next.js + Prisma, with DeepSeek, Gemini, OpenRouter and GWDG SAIA), a realtime multiplayer sudoku hub with ELO matchmaking and WebRTC voice, and an Expo travel companion with geofenced alarms.',
     tags: ['next.js', 'websockets', 'webrtc', 'expo'],
   },
   {

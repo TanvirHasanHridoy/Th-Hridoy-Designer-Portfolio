@@ -35,15 +35,14 @@ export const PROJECTS: Project[] = [
     tags: ['ai', 'next.js', 'prisma', 'postgres', 'pdf-web'],
     description:
       'AI job-hunt copilot — tailors CVs and cover letters to beat ATS scanners, with a deterministic match-score engine, DIN 5008 DACH templates and a Kanban pipeline.',
-    tech: ['Next.js 16', 'DeepSeek AI', 'Prisma + Supabase', 'React PDF Engine', 'Tailwind v4', 'TypeScript'],
+    tech: ['Next.js 16', 'DeepSeek', 'Gemini', 'OpenRouter', 'SAIA (GWDG)', 'Prisma + Supabase', 'React PDF Engine', 'Tailwind v4', 'TypeScript'],
     features: [
       'Deterministic ATS match-score engine — semantic LLM_CLASSES only, math stays audit-ready in TypeScript',
-      'DeepSeek tailoring of CVs + cover letters with exact / adjacent / missing skill classification',
+      'CV + cover-letter tailoring through DeepSeek, Gemini, OpenRouter or GWDG’s SAIA, with exact / adjacent / missing skill classification',
       'DIN 5008-compliant DACH Lebenslauf & Anschreiben templates beside UK/US formats',
       'Kanban application tracker with full lifecycle + status history analytics',
       'Vector-native PDF exporters (@react-pdf/renderer) — selectable UTF-8 text scanners can parse',
     ],
-    href: 'https://github.com/TanvirHasanHridoy/Job-Flow',
     demo: 'https://job-flow.devhridoy.site',
     tone: ['#1A2FFB', '#0A0A0E'],
     ink: '#F0F1FA',

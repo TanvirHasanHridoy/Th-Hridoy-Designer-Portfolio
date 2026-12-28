@@ -17,7 +17,7 @@ const LAB_EXPERIMENTS = [
     index: '02',
     title: 'JobFlow Score Engine',
     desc: 'Deterministic, explainable job-application scoring: 42 signals, zero hand-waving.',
-    tag: 'Job-Flow',
+    tag: 'JobFlow AI',
   },
   {
     index: '03',
@@ -35,8 +35,8 @@ const LAB_EXPERIMENTS = [
 
 const PROJECT_LINKS = [
   {
-    label: 'Job-Flow',
-    href: 'https://github.com/TanvirHasanHridoy/Job-Flow',
+    label: 'JobFlow AI',
+    href: 'https://job-flow.devhridoy.site',
     note: 'AI-native job application tracker',
   },
   {

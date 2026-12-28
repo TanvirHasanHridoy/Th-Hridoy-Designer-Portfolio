@@ -22,7 +22,7 @@ export default function PrivacyNotice() {
             The hosting provider may process technical data such as your IP address to deliver the
             page.{' '}
             {hasForm
-              ? 'If you use the contact form, your name, email address and message are sent to the form provider and used only to reply to you. '
+              ? 'If you use the contact form, your name, email address and message are sent to Formspree, a form service in the USA, which forwards them to me by email. They are used only to reply to you. '
               : ''}
             If you write an email, its contents are used only to answer you. GitHub, LinkedIn and
             project links open external sites with their own policies.
@@ -41,7 +41,7 @@ export default function PrivacyNotice() {
             Der Hosting-Anbieter kann technische Daten wie die IP-Adresse verarbeiten, um die Seite
             auszuliefern.{' '}
             {hasForm
-              ? 'Wenn du das Kontaktformular nutzt, werden Name, E-Mail-Adresse und Nachricht an den Formularanbieter übermittelt und nur zur Beantwortung verwendet. '
+              ? 'Wenn du das Kontaktformular nutzt, werden Name, E-Mail-Adresse und Nachricht an Formspree übermittelt, einen Formulardienst in den USA, der sie per E-Mail an mich weiterleitet. Sie werden nur zur Beantwortung verwendet. '
               : ''}
             Inhalte von E-Mails werden nur zur Beantwortung verwendet. Links zu GitHub, LinkedIn und
             Projekten führen zu externen Seiten mit eigenen Datenschutzhinweisen.

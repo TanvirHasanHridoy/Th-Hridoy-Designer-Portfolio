@@ -68,9 +68,8 @@ export default function Footer() {
     hour12: false,
   }).format(now)
 
-  /* contact form — posts to a form endpoint. The submit stays disabled until
-     the endpoint is supplied via VITE_CONTACT_ENDPOINT; the email address and
-     LinkedIn are the fallbacks. */
+  /* contact form — posts to CONTACT_ENDPOINT (Formspree); the email address
+     and LinkedIn are the fallbacks if a submission fails. */
   const [form, setForm] = useState({ name: '', email: '', message: '' })
   const [trap, setTrap] = useState('')
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
@@ -207,7 +206,9 @@ export default function Footer() {
               <ArrowUpRight size={18} />
             </a>
           </Magnetic>
-          <span className="eyebrow">open to working-student & entry-level roles in Germany</span>
+          <span className="max-w-[44ch] text-[0.95rem] leading-snug text-muted">
+            {PROFILE.openTo}: software developer, software engineer or IT specialist
+          </span>
         </div>
       </div>
 

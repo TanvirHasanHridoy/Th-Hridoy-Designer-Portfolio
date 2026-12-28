@@ -780,6 +780,11 @@ function FocusPanel({
             </a>
           )}
         </div>
+        {!project.href && (
+          <p className="mt-3 text-[0.85rem] leading-snug text-muted">
+            Private code. I’m happy to walk you through it.
+          </p>
+        )}
 
         <p className="eyebrow mt-3 sm:hidden">
           drag to rotate · tap to replay
