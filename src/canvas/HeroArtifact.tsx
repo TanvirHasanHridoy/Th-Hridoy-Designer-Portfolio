@@ -122,8 +122,7 @@ export function HeroArtifact() {
     const pointerVelocity = still ? 0 : scrollStore.pointerVelocity
     const ready = useUI.getState().ready
     const s = smooth.current
-    /* phones / portrait tablets: keep the sculpture out of the reading
-       column in About, and make it a quieter backdrop under the hero copy */
+    /* phones / portrait tablets: a quieter backdrop under the hero copy */
     const compact = state.size.width < 900
 
     /* entrance ramp, pushed by the preloader completion */
@@ -133,7 +132,7 @@ export function HeroArtifact() {
     s.amp = damp(s.amp, ready ? 0.028 + Math.min(pointerVelocity * 0.16, 0.34) : 0, 3.2, dt)
     s.fade = damp(
       s.fade,
-      activeSection >= 2 || (activeSection === 1 && compact)
+      activeSection !== 0
         ? 0
         : ready
           ? compact
@@ -148,7 +147,7 @@ export function HeroArtifact() {
        excitement a soft, heavily throttled voice of its own */
     if (
       ready &&
-      activeSection < 2 &&
+      activeSection === 0 &&
       s.fade > 0.45 &&
       pointerVelocity > 1.45 &&
       t - lastBlobCue.current > 1.7
@@ -162,47 +161,34 @@ export function HeroArtifact() {
     material.uniforms.uFade.value = s.fade
     material.visible = s.fade > 0.012
 
-    /* work / lab / contact: release the artifact entirely. The old
-       scale/drift math kept a shrunken remnant floating over the project
-       carousel; skipping the loop and hiding the group removes it for good. */
-    if (activeSection >= 2) {
+    /* the sculpture belongs to the hero: shrink away in place, then hide, so
+       nothing floats over the reading sections */
+    if (activeSection !== 0) {
       const g = groupRef.current
-      if (g) g.visible = false
+      if (g) {
+        g.visible = s.fade > 0.012
+        g.scale.setScalar(Math.max(s.scale, 0.001) * Math.max(s.fade, 0.001))
+      }
       return
     }
 
-    /* choreographed drift per section. About parks the sculpture behind the
-       ID card on the right so it never sits under the heading or bio; the
-       hero lifts it into the upper-right, leaving the statement on a clean
-       field of page background. */
-    const inAbout = activeSection === 1
+    /* desktop: tucked into the upper-right corner, beside the headline rather
+       than behind it. x follows the visible width (half-height ≈ 3.07 units) */
     /* narrow phones: lift and shrink the hero orb so the top labels and the
        statement both keep clear ground */
     const phone = state.size.width < 480
-    const driftX = inAbout ? (compact ? 0 : 2.5) : compact ? (phone ? -0.35 : 0) : 2.0
-    const driftY = inAbout
-      ? compact
-        ? 0.35
-        : -0.55
-      : phone
-        ? 1.9
-        : compact
-          ? 1.65
-          : 1.0
+    const driftX = compact
+      ? phone
+        ? -0.35
+        : 0
+      : 3.07 * (state.size.width / state.size.height) * 0.68
+    const driftY = phone ? 1.9 : compact ? 1.65 : 1.4
 
     /* tilt toward pointer + slow autonomous spin */
     s.tiltX = damp(s.tiltX, pointerLerped.y * -0.42, 3, dt)
     s.tiltY = damp(s.tiltY, pointerLerped.x * 0.52, 3, dt)
 
-    const targetScale = inAbout
-      ? compact
-        ? 0.78
-        : 0.62
-      : phone
-        ? 0.8
-        : compact
-          ? 0.88
-          : 0.9
+    const targetScale = phone ? 0.8 : compact ? 0.88 : 0.72
     s.scale = damp(s.scale, targetScale * (0.6 + 0.4 * ease), 2.4, dt)
 
     const group = groupRef.current

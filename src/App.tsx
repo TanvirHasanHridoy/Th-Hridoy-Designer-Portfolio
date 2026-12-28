@@ -10,7 +10,6 @@ import ErrorBoundary from './components/ui/ErrorBoundary'
 import Grain from './components/ui/Grain'
 import Header from './components/layout/Header'
 import MenuOverlay from './components/layout/MenuOverlay'
-import PortalOverlay from './components/layout/PortalOverlay'
 import Preloader from './components/layout/Preloader'
 import { SceneCanvas } from './canvas/SceneCanvas'
 import Hero from './sections/Hero'
@@ -28,7 +27,6 @@ import Footer from './sections/Footer'
  *   30   film grain
  *   40   floating header
  *   50   menu overlay card
- *   65   about & labs portal
  *   70   preloader
  *   80   custom cursor
  *   95   keyboard skip link
@@ -36,10 +34,9 @@ import Footer from './sections/Footer'
 export default function App() {
   const ready = useUI((s) => s.ready)
   const soundOn = useUI((s) => s.soundOn)
-  const portalOpen = useUI((s) => s.portalOpen)
   const setSceneFailed = useUI((s) => s.setSceneFailed)
 
-  useSmoothScroll(!ready || portalOpen)
+  useSmoothScroll(!ready)
   useAmbientAudio(soundOn)
   useHoverSounds()
   useThemeSync()
@@ -65,13 +62,12 @@ export default function App() {
       <CustomCursor />
       <Header />
       <MenuOverlay />
-      <PortalOverlay />
 
       <main className="relative z-10">
-        {/* DOM sections — anchors: #hero, #about, #work, #lab, #contact */}
+        {/* DOM sections — anchors: #hero, #work, #about, #lab, #contact */}
         <Hero />
-        <About />
         <FeaturedWork />
+        <About />
         <Lab />
         <Footer />
       </main>

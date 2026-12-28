@@ -388,7 +388,7 @@ export default function FeaturedWork() {
         {/* header — compact so the object carousel keeps the stage */}
         <div className={`flex flex-wrap items-end justify-between gap-4${focusOpen ? (sheetLayout || shortStage ? ' hidden' : ' max-md:hidden') : ''}`}>
           <div>
-            <span className="eyebrow">02 — selected works</span>
+            <span className="eyebrow">selected work</span>
             <MaskedLines
               as="h2"
               start="top 84%"
@@ -398,10 +398,10 @@ export default function FeaturedWork() {
           </div>
           <p className="hidden max-w-[36ch] pb-2 text-sm leading-relaxed text-muted md:block">
             {focusOpen
-              ? (sceneFailed ? 'Project details — arrow keys switch projects, Esc to close.' : 'Focus mode — drag the object to rotate, scroll to zoom, tap it to replay its demo, Esc to close.')
+              ? (sceneFailed ? 'Use the arrow keys to switch projects. Press Esc to close.' : 'Drag to rotate, scroll to zoom, tap to replay. Press Esc to close.')
               : sceneFailed
-                ? 'Three flagship builds — browse them below and open one for the details.'
-                : 'Three flagship builds as live 3D objects — drag to spin the ring, tap one to open.'}
+                ? 'Three projects I designed and built. Open one for the details.'
+                : 'Three projects I designed and built. Drag to spin them, or open one for the details.'}
           </p>
         </div>
 
@@ -529,7 +529,7 @@ export default function FeaturedWork() {
                 Details
               </button>
               <OpenProjectButton project={idleProject} />
-              {idleProject.href && (
+              {idleProject.demo && idleProject.href && (
                 <ProjectGithubButton
                   label="GitHub"
                   href={idleProject.href}
@@ -632,26 +632,24 @@ function ProjectGithubButton({ label, href, title }: { label: string; href: stri
   )
 }
 
-/**
- * Primary project action. Projects without a live demo keep the same button
- * footprint (just disabled) so the card and panel structure never shift.
- */
+/** Primary project action: the live site, or the source while there is no demo. */
 function OpenProjectButton({ project }: { project: Project }) {
   const className = 'pill btn-sweep !px-5 !py-3.5 !text-[0.9rem] max-sm:!px-4'
 
   if (!project.demo) {
+    if (!project.href) return null
     return (
-      <button
-        type="button"
-        disabled
-        aria-disabled="true"
-        aria-label="Open project — live demo coming soon"
-        title="Live demo coming soon"
-        className={`${className} cursor-not-allowed opacity-45`}
+      <a
+        href={project.href}
+        target="_blank"
+        rel="noreferrer"
+        data-cursor="CODE"
+        data-cursor-variant="magnetic"
+        className={className}
       >
-        Open project
-        <ArrowUpRight size={15} />
-      </button>
+        View source
+        <GithubMark />
+      </a>
     )
   }
 
@@ -766,7 +764,7 @@ function FocusPanel({
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
           <OpenProjectButton project={project} />
-          {project.href && (
+          {project.demo && project.href && (
             <a
               href={project.href}
               target="_blank"
@@ -784,6 +782,9 @@ function FocusPanel({
           <p className="mt-3 text-[0.85rem] leading-snug text-muted">
             Private code. I’m happy to walk you through it.
           </p>
+        )}
+        {!project.demo && (
+          <p className="mt-3 text-[0.85rem] leading-snug text-muted">No live demo yet.</p>
         )}
 
         <p className="eyebrow mt-3 sm:hidden">

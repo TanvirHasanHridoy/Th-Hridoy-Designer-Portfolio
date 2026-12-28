@@ -3,8 +3,9 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { MoveDown } from 'lucide-react'
 import MaskedLines from '../components/ui/MaskedLines'
+import SoundToggle from '../components/ui/SoundToggle'
 import { useUI } from '../store/store'
-import { scrollToSection } from '../hooks/useSmoothScroll'
+import { navigateTo } from '../hooks/useSmoothScroll'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -39,7 +40,7 @@ export default function Lab() {
       {/* upper headline */}
       <div className="sticky top-0 flex h-[100svh] flex-col justify-between px-5 py-32 md:px-10">
         <div>
-          <span className="eyebrow">03 — the lab</span>
+          <span className="eyebrow">the lab</span>
           <MaskedLines
             as="h2"
             start="top 78%"
@@ -52,20 +53,23 @@ export default function Lab() {
           <MaskedLines
             as="p"
             start="top 88%"
-            lines={['Throw things. The physics runs', 'live inside this page']}
-            className="max-w-[16em]"
+            lines={['Push the shapes with your pointer.', 'The physics runs in your browser.']}
+            className="max-w-[20em]"
             style={{ fontSize: 'clamp(1.15rem, 1.8vw, 1.7rem)', fontWeight: 600 }}
           />
+          <div className="flex flex-wrap items-center gap-2.5">
+          <SoundToggle />
           <button
             type="button"
             data-cursor=""
             data-cursor-variant="magnetic"
-            onClick={() => scrollToSection('#contact')}
+            onClick={() => navigateTo('#contact')}
             className="pill btn-sweep btn-blank"
           >
             <MoveDown size={15} />
-            Continue
+            Contact me
           </button>
+          </div>
         </div>
       </div>
     </section>

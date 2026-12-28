@@ -1,4 +1,6 @@
 import MaskedLines from '../components/ui/MaskedLines'
+import { navigateTo } from '../hooks/useSmoothScroll'
+import { PROFILE } from '../data/profile'
 
 /**
  * Hero DOM — sits in front of the persistent canvas (artifact renders
@@ -7,19 +9,9 @@ import MaskedLines from '../components/ui/MaskedLines'
  */
 export default function Hero() {
   return (
-    <section id="hero" className="relative flex min-h-[100svh] flex-col justify-between px-5 pb-8 pt-32 md:px-10 md:pb-10">
-      {/* top row — whitespace with a tiny version marker far right */}
-      <div className="flex items-start justify-between">
-        <span className="eyebrow opacity-0 md:opacity-100">
-          thridoy° — full-stack engineering
-        </span>
-        <span className="eyebrow version-chip text-right">
-          portfolio — 2026
-        </span>
-      </div>
-
+    <section id="hero" className="relative flex min-h-[100svh] flex-col justify-end px-5 pb-8 pt-32 md:px-10 md:pb-10">
       {/* statement */}
-      <div className="max-w-full md:mt-[26vh]">
+      <div className="max-w-full">
         <div className="mb-6 flex items-center gap-3">
           <span className="inline-block size-2 rounded-full bg-accent" />
           <span className="eyebrow">
@@ -39,21 +31,37 @@ export default function Hero() {
           ]}
           className="display-xl"
         />
-      </div>
-
-      {/* bottom micro-prompt */}
-      <div className="flex items-end justify-between">
-        <span className="eyebrow">react • three.js • gsap • node</span>
-        <div className="flex flex-col items-center gap-2">
-          <span className="eyebrow">scroll to explore</span>
-          <span
-            className="block w-px overflow-hidden"
-            style={{ height: 42, background: 'color-mix(in srgb, var(--c-fg) 25%, transparent)' }}
+        <p className="mt-6 max-w-[46ch] text-[1.05rem] leading-relaxed md:text-[1.15rem]">
+          {PROFILE.intro}
+        </p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <a
+            href="#work"
+            onClick={(e) => {
+              e.preventDefault()
+              navigateTo('#work')
+            }}
+            data-cursor=""
+            data-cursor-variant="magnetic"
+            className="pill btn-solid !px-6 !py-4 !text-[0.95rem]"
           >
-            <span className="scroll-pulse block h-full w-full origin-top" style={{ background: 'var(--c-accent)' }} />
-          </span>
+            See the work
+          </a>
+          <a
+            href="#contact"
+            onClick={(e) => {
+              e.preventDefault()
+              navigateTo('#contact')
+            }}
+            data-cursor=""
+            data-cursor-variant="magnetic"
+            className="pill btn-blank !px-6 !py-4 !text-[0.95rem]"
+          >
+            Contact me
+          </a>
         </div>
       </div>
+
     </section>
   )
 }

@@ -16,7 +16,6 @@ export type SoundCue =
   | 'open'
   | 'close'
   | 'switch'
-  | 'portal'
   | 'enable'
 
 export interface CueOptions {
@@ -203,16 +202,6 @@ export class SoundEngine {
         break
       case 'switch':
         this.tone({ freq: 523.25, endFreq: 659.25, gain: 0.013, decay: 0.14 })
-        break
-      case 'portal':
-        this.tone({ freq: 146.83, endFreq: 220, type: 'sine', gain: 0.03, decay: 0.55 })
-        this.hiss({
-          gain: 0.022,
-          attack: 0.09,
-          decay: 0.55,
-          filter: { type: 'bandpass', freq: 520, endFreq: 2400, q: 0.7 },
-        })
-        this.tone({ freq: 587.33, gain: 0.015, delay: 0.16, decay: 0.34, pan: 0.2 })
         break
       case 'enable':
         this.tone({ freq: 523.25, type: 'triangle', gain: 0.017, decay: 0.22, pan: -0.08 })

@@ -7,10 +7,17 @@ import { useUI } from '../store/store'
 gsap.registerPlugin(ScrollTrigger)
 
 /**
- * Ordered scroll anchors — index matches `scrollStore.activeSection` and the
- * camera choreography in `CameraRig`.
+ * Scroll anchors in page order. `scene` is the id written to
+ * `scrollStore.activeSection`; it picks the camera framing in `CameraRig`, so
+ * sections can be reordered here without touching the choreography.
  */
-export const SECTION_SELECTORS = ['#hero', '#about', '#work', '#lab', '#contact'] as const
+const SECTIONS = [
+  { selector: '#hero', scene: 0 },
+  { selector: '#work', scene: 2 },
+  { selector: '#about', scene: 1 },
+  { selector: '#lab', scene: 3 },
+  { selector: '#contact', scene: 4 },
+] as const
 
 /**
  * Watches which section owns the viewport middle and writes the index into
@@ -22,44 +29,48 @@ export const SECTION_SELECTORS = ['#hero', '#about', '#work', '#lab', '#contact'
  */
 export function useSectionTracking(): void {
   useEffect(() => {
-    const triggers: ScrollTrigger[] = []
+    const triggers: Array<{ st: ScrollTrigger; section: (typeof SECTIONS)[number] }> = []
 
     /** Deepest active trigger wins; sections' ranges overlap slightly. */
     const recomputeOwner = () => {
       for (let i = triggers.length - 1; i >= 0; i -= 1) {
-        if (triggers[i].isActive) {
-          scrollStore.activeSection = i
+        const { st, section } = triggers[i]
+        if (st.isActive) {
+          scrollStore.activeSection = section.scene
+          useUI.getState().setCurrentSection(section.selector)
           return
         }
       }
     }
 
-    SECTION_SELECTORS.forEach((selector, index) => {
+    SECTIONS.forEach((section) => {
+      const { selector } = section
       const el = document.querySelector(selector)
       if (!el) return // section not rendered yet (build phase) — skip quietly
-      triggers.push(
-        ScrollTrigger.create({
+      triggers.push({
+        section,
+        st: ScrollTrigger.create({
           trigger: el,
           start: 'top 60%',
           end: 'bottom 40%',
           onToggle: (self) => {
             /* the physics pit mounts only while the Lab arena owns the viewport */
-            if (index === 3) {
+            if (selector === '#lab') {
               useUI.getState().setPitActive(self.isActive ?? false)
             }
-            /* heading toward the lab: warm the rapier chunk while reading work */
-            if (index === 2 && !useUI.getState().sceneFailed) {
+            /* heading toward the lab: warm the rapier chunk while reading About */
+            if (selector === '#about' && !useUI.getState().sceneFailed) {
               void import('../canvas/PhysicsPit')
             }
             recomputeOwner()
           },
         }),
-      )
+      })
     })
 
     /* the project objects are fixed on screen while their heading and card
        scroll, so they get a tighter range than the section itself: in once the
-       heading has cleared them, out before the Lab shapes arrive */
+       heading has cleared them, out before the next section arrives */
     const work = document.querySelector('#work')
     const carousel = work
       ? ScrollTrigger.create({
@@ -83,11 +94,11 @@ export function useSectionTracking(): void {
        scroll position never fire onToggle after creation. */
     const syncInitial = () => {
       recomputeOwner()
-      triggers.forEach((trigger, index) => {
-        if (index === 3) useUI.getState().setPitActive(trigger.isActive)
-        if (index === 2) {
-          useUI.getState().setCarouselActive(carousel?.isActive ?? false)
-          if (trigger.isActive && !useUI.getState().sceneFailed) void import('../canvas/PhysicsPit')
+      useUI.getState().setCarouselActive(carousel?.isActive ?? false)
+      triggers.forEach(({ st, section }) => {
+        if (section.selector === '#lab') useUI.getState().setPitActive(st.isActive)
+        if (section.selector === '#about') {
+          if (st.isActive && !useUI.getState().sceneFailed) void import('../canvas/PhysicsPit')
         }
       })
     }
@@ -100,7 +111,7 @@ export function useSectionTracking(): void {
     })
 
     return () => {
-      triggers.forEach((t) => t.kill())
+      triggers.forEach(({ st }) => st.kill())
       carousel?.kill()
     }
   }, [])

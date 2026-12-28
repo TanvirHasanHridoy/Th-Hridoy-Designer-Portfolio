@@ -7,38 +7,26 @@
 
 export const PROFILE = {
   name: 'S M Tanvir Hasan Hridoy',
-  alias: 'thridoy°',
   role: 'Full-Stack Developer',
   location: 'Chemnitz, Germany',
   timezone: 'Europe/Berlin · CET / CEST',
-  /**
-   * One-line pitch — mirrors the GitHub headline:
-   * "Web Developer | React.js & Node.js | Open to Working Student &
-   * Entry-Level Roles in Germany"
-   */
-  tagline:
-    'Full-stack web apps with real-time 3D — typed TypeScript cores, live multiplayer services and interfaces that stay fast.',
+  /** hero line under the headline */
+  intro:
+    'My latest projects are a job-application helper, a multiplayer Sudoku site and a travel alarm for phones. I’m open to working-student and entry-level roles.',
   openTo: 'Open to working-student and entry-level roles in Germany',
   roles: ['Software developer', 'Software engineer', 'IT specialist'],
   links: {
     github: 'https://github.com/TanvirHasanHridoy',
     linkedin: 'https://www.linkedin.com/in/th-hridoy/',
   },
-  /** badges below the status card */
-  githubStats: [
-    '18 public repos',
-    'Pull-Shark ×2',
-    'Arctic Code Vault',
-    'shipping since 2019',
-  ],
   bio: [
-    'Web developer in Chemnitz, Germany, building with React.js and Node.js. I ship complete products — REST APIs and WebSocket services on the back end, React front ends on the web, Expo apps on mobile.',
-    'Recent work leans realtime and applied-AI: an ATS-aware CV engine (JobFlow AI), a live multiplayer sudoku hub with ELO ranking and peer-to-peer voice (co-doku), and a geofenced travel-alarm app for Android and iOS (NapTrip). I like hard, shippable problems: matchmaking, sync, offline storage, PDF generation.',
+    'I build complete products with React and Node.js: APIs and live connections on the server, front ends for the web, and Expo apps for phones.',
+    'Lately that means an app that tailors CVs to job ads, a multiplayer Sudoku site with voice chat, and an alarm that wakes you before your stop. I enjoy problems like matchmaking, keeping devices in sync, offline storage and generating PDFs.',
   ],
 } as const
 
 /**
- * Public contact address, shown in the footer. Assembled at runtime so the
+ * Contact address for the privacy notice only (deliberately not in the footer). Assembled at runtime so the
  * plain address never sits in the HTML or bundle for simple scrapers.
  */
 export const contactEmail = (): string => ['th.hridoy2021', 'gmail.com'].join('@')
@@ -51,94 +39,44 @@ export const contactEmail = (): string => ['th.hridoy2021', 'gmail.com'].join('@
 export const CONTACT_ENDPOINT =
   (import.meta.env.VITE_CONTACT_ENDPOINT ?? '').trim() || 'https://formspree.io/f/mzegovrk'
 
-/** tech stack — categorized. Only tools actually used in the projects. */
-export const STACK: Array<{ title: string; note: string; items: string[] }> = [
+/** Public repositories worth opening first. */
+export const REPOS: Array<{ name: string; text: string; href: string }> = [
   {
-    title: 'Languages',
-    note: 'typed & modern',
-    items: ['TypeScript', 'JavaScript', 'Node.js', 'SQL'],
+    name: 'Karaoke Recorder',
+    text: 'Chrome extension: sing along with YouTube karaoke, record your voice, tune it and download the mix.',
+    href: 'https://github.com/TanvirHasanHridoy/karaoke-recorder',
   },
   {
-    title: 'Frontend',
-    note: 'UI engineering',
-    items: ['React 19', 'Next.js', 'Vite', 'Tailwind v4', 'Three.js / R3F', 'GSAP', 'Zustand'],
+    name: 'Chemnitz Institutions',
+    text: 'A directory of institutions in Chemnitz, with a React front end and a Node/Express API.',
+    href: 'https://github.com/TanvirHasanHridoy/Chemnitz-Institutions-Frontend',
   },
   {
-    title: 'Backend & Data',
-    note: 'services & storage',
-    items: ['Prisma', 'Supabase Auth / DB', 'PostgreSQL', 'REST APIs', 'Express'],
-  },
-  {
-    title: 'Realtime & Media',
-    note: 'live products',
-    items: ['WebSockets', 'WebRTC P2P Voice', '@react-pdf/renderer'],
-  },
-  {
-    title: 'Mobile',
-    note: 'cross-platform',
-    items: ['React Native', 'Expo', 'EAS Build', 'AsyncStorage'],
-  },
-  {
-    title: 'AI & Integrations',
-    note: 'applied LLM',
-    items: ['DeepSeek', 'Gemini', 'OpenRouter', 'SAIA (GWDG)', 'VBB / HAFAS Transit APIs'],
-  },
-  {
-    title: 'Motion & 3D',
-    note: 'this very site',
-    items: ['Three.js / WebGL', 'React Three Fiber', 'GSAP ScrollTrigger', 'Rapier Physics'],
-  },
-  {
-    title: 'Workflow',
-    note: 'process',
-    items: ['Git & GitHub', 'npm', 'Vite', 'Vercel', 'EAS pipelines'],
+    name: 'This website',
+    text: 'The 3D scenes and physics you’re scrolling past, built with React Three Fiber.',
+    href: 'https://github.com/TanvirHasanHridoy/Th-Hridoy-Designer-Portfolio',
   },
 ]
 
-/**
- * Experience timeline — milestones reconstructed from the public GitHub
- * history (repo creation/push dates). Keep entries outcome-focused.
- */
-export const TIMELINE: Array<{
-  year: string
-  title: string
-  org: string
-  text: string
-  tags: string[]
-}> = [
-  {
-    year: '2026',
-    title: '3D portfolio rebuild + tooling',
-    org: 'Personal R&D · Chemnitz',
-    text: 'Rebuilt the portfolio as a live WebGL experience — object carousel, physics pit, scroll choreography (Three.js + React Three Fiber + Rapier). Started an ER-quant analyzer in TypeScript.',
-    tags: ['three.js', 'rapier', 'typescript'],
-  },
-  {
-    year: '2025',
-    title: 'Flagship builds — JobFlow AI · co-doku · NapTrip',
-    org: 'Freelance / personal',
-    text: 'Shipped three complete products end-to-end: an AI CV-tailoring engine with deterministic ATS match scoring (Next.js + Prisma, with DeepSeek, Gemini, OpenRouter and GWDG SAIA), a realtime multiplayer sudoku hub with ELO matchmaking and WebRTC voice, and an Expo travel companion with geofenced alarms.',
-    tags: ['next.js', 'websockets', 'webrtc', 'expo'],
-  },
-  {
-    year: '2024',
-    title: 'Chemnitz institutions platform',
-    org: 'Full-stack build',
-    text: 'Designed and shipped a directory platform for Chemnitz institutions — React front end plus a Node/Express REST backend. First city-scale data project.',
-    tags: ['rest api', 'react', 'node'],
-  },
-  {
-    year: '2023',
-    title: 'First portfolio + e-commerce stack',
-    org: 'Learning by shipping',
-    text: 'First portfolio site, then a full e-shop: a standalone REST API (E-SHOP-API) with a JavaScript storefront, plus media-app tooling.',
-    tags: ['rest api', 'react'],
-  },
-  {
-    year: '2019 – 22',
-    title: 'Start — JavaScript & React Native',
-    org: 'First repos',
-    text: 'The JavaScript foundation: React Native practice apps (recipes, travel, colour tools) and the earliest GitHub history.',
-    tags: ['react-native', 'javascript'],
-  },
+/** The tools I use most, each with the project that shows it. */
+export const TOOLS: Array<{ name: string; usedIn: string }> = [
+  { name: 'TypeScript', usedIn: 'JobFlow AI, NapTrip, this site' },
+  { name: 'React', usedIn: 'Co-doku, this site' },
+  { name: 'Next.js', usedIn: 'JobFlow AI' },
+  { name: 'Node.js and Express', usedIn: 'Chemnitz Institutions' },
+  { name: 'PostgreSQL and Prisma', usedIn: 'JobFlow AI' },
+  { name: 'Supabase', usedIn: 'JobFlow AI, Co-doku' },
+  { name: 'WebSockets and WebRTC', usedIn: 'Co-doku' },
+  { name: 'React Native and Expo', usedIn: 'NapTrip' },
+  { name: 'LLM APIs', usedIn: 'JobFlow AI (DeepSeek, Gemini, OpenRouter, SAIA)' },
+  { name: 'Three.js and GSAP', usedIn: 'This site' },
+]
+
+/** Short timeline, from the public GitHub history. */
+export const TIMELINE: Array<{ year: string; text: string }> = [
+  { year: '2026', text: 'Rebuilt this portfolio with live 3D and physics' },
+  { year: '2025', text: 'Built JobFlow AI, Co-doku and NapTrip' },
+  { year: '2024', text: 'Built the Chemnitz Institutions directory' },
+  { year: '2023', text: 'First portfolio, then an online shop with its own REST API' },
+  { year: '2019–22', text: 'Learned JavaScript and React Native with small practice apps' },
 ]

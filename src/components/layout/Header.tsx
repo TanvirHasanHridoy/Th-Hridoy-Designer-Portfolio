@@ -1,7 +1,8 @@
 import { useUI } from '../../store/store'
-import { scrollToSection } from '../../hooks/useSmoothScroll'
+import { NAV_ITEMS } from '../../data/navigation'
+import { navigateTo } from '../../hooks/useSmoothScroll'
 import Magnetic from '../ui/Magnetic'
-import { cn } from '../../utils/cn'
+import SoundToggle from '../ui/SoundToggle'
 
 function Monogram() {
   return (
@@ -10,7 +11,7 @@ function Monogram() {
         href="#hero"
         onClick={(e) => {
           e.preventDefault()
-          scrollToSection('#hero')
+          navigateTo('#hero')
         }}
         data-cursor-variant="magnetic"
         data-cursor=""
@@ -33,44 +34,13 @@ function Monogram() {
   )
 }
 
-function SoundToggle() {
-  const soundOn = useUI((s) => s.soundOn)
-  const setSoundOn = useUI((s) => s.setSoundOn)
-  const theme = useUI((s) => s.theme)
-
-  return (
-    <button
-      type="button"
-      data-cursor-variant="magnetic"
-      data-cursor=""
-      aria-label={soundOn ? 'Sound on' : 'Sound off'}
-      title={soundOn ? 'Mute sound' : 'Enable sound'}
-      onClick={() => setSoundOn(!soundOn)}
-      className={cn(
-        'pill pointer-events-auto !gap-2.5 !px-3 min-[360px]:!px-4 btn-blank transition-colors',
-        theme === 'dark' ? 'border-white/15' : '',
-      )}
-    >
-      <span className={cn('eq', soundOn && 'is-on')} aria-hidden>
-        <i /><i /><i /><i /><i />
-      </span>
-      <span
-        className="eyebrow hidden min-[380px]:inline"
-        style={{ color: 'inherit', letterSpacing: '0.1em' }}
-      >
-        {soundOn ? 'on' : 'off'}
-      </span>
-    </button>
-  )
-}
-
 function TalkCTA() {
   return (
     <button
       type="button"
       data-cursor-variant="magnetic"
       data-cursor=""
-      onClick={() => scrollToSection('#contact')}
+      onClick={() => navigateTo('#contact')}
       className="pill pointer-events-auto btn-sweep"
     >
       Let&apos;s talk
@@ -110,7 +80,39 @@ function MenuButton() {
   )
 }
 
+/** section links, visible from 900px up */
+function DesktopNav() {
+  const current = useUI((s) => s.currentSection)
+
+  return (
+    <nav aria-label="Main" className="pointer-events-auto hidden items-center gap-1 min-[900px]:flex">
+      {NAV_ITEMS.map((item) => {
+        const active = current === item.target
+        return (
+          <a
+            key={item.target}
+            href={item.target}
+            aria-current={active ? 'true' : undefined}
+            data-cursor=""
+            data-cursor-variant="magnetic"
+            onClick={(e) => {
+              e.preventDefault()
+              navigateTo(item.target)
+            }}
+            className="nav-link"
+          >
+            {item.label}
+          </a>
+        )
+      })}
+    </nav>
+  )
+}
+
 export default function Header() {
+  const soundOn = useUI((s) => s.soundOn)
+  const inLab = useUI((s) => s.currentSection === '#lab')
+
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-center justify-between p-4 sm:p-5 md:p-7">
       {/* Glass strip: keeps the nav legible while copy/objects pass underneath.
@@ -130,9 +132,13 @@ export default function Header() {
       />
       <Monogram />
       <div className="flex items-center gap-1.5 sm:gap-2 md:gap-2.5">
-        <SoundToggle />
-        <TalkCTA />
-        <MenuButton />
+        {/* the switch lives in the Lab; once on, it must be reachable anywhere */}
+        {soundOn && !inLab && <SoundToggle />}
+        <DesktopNav />
+        <div className="flex items-center gap-1.5 sm:gap-2 min-[900px]:hidden">
+          <TalkCTA />
+          <MenuButton />
+        </div>
       </div>
     </header>
   )

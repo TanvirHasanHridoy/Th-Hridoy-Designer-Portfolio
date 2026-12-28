@@ -139,14 +139,6 @@ body {
 }
 /* the version marker can graze the artifact on mid-size screens; its
    page-colored chip only becomes visible where it needs to */
-.version-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.3rem 0.55rem;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--c-bg) 90%, transparent);
-}
-
 /* ── Pills & buttons ───────────────────────────────────────── */
 .pill {
   display: inline-flex;
@@ -195,6 +187,22 @@ body {
 }
 .btn-sweep:hover::before {
   transform: translateY(0%);
+}
+
+/* header section links */
+.nav-link {
+  padding: 0.7rem 0.95rem;
+  border-radius: 9999px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: color 0.2s var(--e-out), background 0.2s var(--e-out);
+}
+.nav-link:hover {
+  background: color-mix(in srgb, var(--c-fg) 7%, transparent);
+}
+.nav-link[aria-current] {
+  color: var(--c-accent-ink);
 }
 
 /* one solid action per view */
@@ -357,15 +365,6 @@ button:focus-visible .roll-stack {  transform: translateY(-50%);
   will-change: transform;
 }
 
-/* ── Scroll prompt pulse ───────────────────────────────────── */
-.scroll-pulse {
-  animation: scroll-pulse 2.2s var(--e-io) infinite;
-}
-@keyframes scroll-pulse {
-  0%, 100% { transform: translateY(0); opacity: 1; }
-  55% { transform: translateY(8px); opacity: 0.35; }
-}
-
 /* ── Feature locator affordance ────────────────────────────── */
 .locator-cue-icon {
   transform-origin: center;
@@ -389,14 +388,6 @@ button:focus-visible .roll-stack {  transform: translateY(-50%);
 }
 
 /* mobile tech-stack carousel — snap the cards, hide the native bar */
-.stack-carousel {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.stack-carousel::-webkit-scrollbar {
-  display: none;
-}
-
 /* ── Misc ──────────────────────────────────────────────────── */
 .no-select {
   user-select: none;

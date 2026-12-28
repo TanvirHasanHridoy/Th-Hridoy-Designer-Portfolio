@@ -2,17 +2,12 @@ import { useEffect, useRef } from 'react'
 import gsap from 'gsap'
 import { ArrowUpRight } from 'lucide-react'
 import { useUI } from '../../store/store'
-import { scrollToSection } from '../../hooks/useSmoothScroll'
+import { NAV_ITEMS } from '../../data/navigation'
+import { navigateTo } from '../../hooks/useSmoothScroll'
 import { cn } from '../../utils/cn'
 import { GithubMark, LinkedinMark } from '../ui/BrandIcons'
 
-const MENU_ITEMS = [
-  { index: '01', label: 'Home', target: '#hero' },
-  { index: '02', label: 'About', target: '#about' },
-  { index: '03', label: 'Projects', target: '#work' },
-  { index: '04', label: 'Labs', target: '#lab' },
-  { index: '05', label: 'Contact', target: '#contact' },
-] as const
+const MENU_ITEMS = [{ label: 'Home', target: '#hero' }, ...NAV_ITEMS]
 
 const SOCIALS = [
   { label: 'GitHub', href: 'https://github.com/TanvirHasanHridoy/' },
@@ -20,7 +15,8 @@ const SOCIALS = [
 ] as const
 
 /**
- * Floating navigation card anchored top-right under the header pills.
+ * Navigation card for phones and small tablets, anchored under the header
+ * pills. From 900px up the header shows the links directly.
  * Visibility is React-authoritative (inline `visibility` from menuOpen) so
  * the card can never ghost-stay open; gsap only runs entrance/exit tweens.
  */
@@ -110,13 +106,7 @@ export default function MenuOverlay() {
 
   const onNavigate = (target: string) => {
     setMenuOpen(false)
-    /* keep the address shareable; #hero is just the bare page */
-    window.history.pushState(
-      null,
-      '',
-      target === '#hero' ? window.location.pathname + window.location.search : target,
-    )
-    window.setTimeout(() => scrollToSection(target), 80)
+    window.setTimeout(() => navigateTo(target), 80)
   }
 
   return (
@@ -128,7 +118,7 @@ export default function MenuOverlay() {
       aria-hidden={!menuOpen}
       inert={!menuOpen}
       className={cn(
-        'fixed right-5 top-[84px] z-50 max-h-[calc(100svh-6.5rem)] w-[min(92vw,420px)] overflow-y-auto overscroll-contain rounded-[28px] border border-line shadow-[0_24px_72px_-24px_rgb(10_10_14/0.3)] md:right-7 md:top-[92px]',
+        'fixed min-[900px]:hidden right-5 top-[84px] z-50 max-h-[calc(100svh-6.5rem)] w-[min(92vw,420px)] overflow-y-auto overscroll-contain rounded-[28px] border border-line shadow-[0_24px_72px_-24px_rgb(10_10_14/0.3)] md:right-7 md:top-[92px]',
       )}
       style={{
         background: 'color-mix(in srgb, var(--c-bg) 90%, transparent)',
@@ -144,7 +134,7 @@ export default function MenuOverlay() {
         <nav className="flex flex-col">
           {MENU_ITEMS.map((item) => (
             <div
-              key={item.index}
+              key={item.target}
               className="line-mask border-b border-line last:border-b-0"
             >
               <a
@@ -161,9 +151,6 @@ export default function MenuOverlay() {
                 }}
                 className="group flex items-baseline gap-4 py-2.5 md:py-3"
               >
-                <span className="eyebrow shrink-0" style={{ color: 'var(--c-accent-ink)' }}>
-                  {item.index}
-                </span>
                 <span
                   className="font-display text-[clamp(1.7rem,4.5vw,2.3rem)] font-semibold tracking-tight"
                   style={{ lineHeight: 1.1 }}

@@ -20,6 +20,17 @@ export function scrollToSection(target: string, immediate = false): void {
   })
 }
 
+/** In-page navigation: glide to a section and keep the address shareable. */
+export function navigateTo(target: string): void {
+  /* #hero is just the bare page */
+  window.history.pushState(
+    null,
+    '',
+    target === '#hero' ? window.location.pathname + window.location.search : target,
+  )
+  scrollToSection(target)
+}
+
 /**
  * Wires Lenis into both the gsap.ticker (single render clock shared with
  * every useFrame in the WebGL canvas) and the ScrollTrigger update cycle.

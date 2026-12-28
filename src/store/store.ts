@@ -37,9 +37,9 @@ interface UIState {
   pitActive: boolean
   setPitActive: (v: boolean) => void
 
-  /** About / Labs portal modal (triggered from the footer scroll bar) */
-  portalOpen: boolean
-  setPortalOpen: (v: boolean) => void
+  /** Anchor of the section in view (e.g. '#work') — marks the current nav link */
+  currentSection: string
+  setCurrentSection: (v: string) => void
 
   /** Work-carousel turntable should be mounted/visible (section 3 active) */
   carouselActive: boolean
@@ -95,8 +95,8 @@ export const useUI = create<UIState>((set) => ({
   pitActive: false,
   setPitActive: (v) => set({ pitActive: v }),
 
-  portalOpen: false,
-  setPortalOpen: (v) => set({ portalOpen: v }),
+  currentSection: '#hero',
+  setCurrentSection: (v) => set((s) => (s.currentSection === v ? s : { currentSection: v })),
 
   carouselActive: false,
   setCarouselActive: (v) => set({ carouselActive: v }),
