@@ -51,15 +51,24 @@ export function useSectionTracking(): void {
             if (index === 2 && !useUI.getState().sceneFailed) {
               void import('../canvas/PhysicsPit')
             }
-            /* work-carousel turntable visibility follows the #work section */
-            if (index === 2) {
-              useUI.getState().setCarouselActive(self.isActive ?? false)
-            }
             recomputeOwner()
           },
         }),
       )
     })
+
+    /* the project objects are fixed on screen while their heading and card
+       scroll, so they get a tighter range than the section itself: in once the
+       heading has cleared them, out before the Lab shapes arrive */
+    const work = document.querySelector('#work')
+    const carousel = work
+      ? ScrollTrigger.create({
+          trigger: work,
+          start: 'top 8%',
+          end: 'bottom 75%',
+          onToggle: (self) => useUI.getState().setCarouselActive(self.isActive),
+        })
+      : null
 
     /* catch-up: teleport scrolls (hash restore, instant scrollBy) cross
        several ranges in one update and never fire onToggle — recompute the
@@ -77,7 +86,7 @@ export function useSectionTracking(): void {
       triggers.forEach((trigger, index) => {
         if (index === 3) useUI.getState().setPitActive(trigger.isActive)
         if (index === 2) {
-          useUI.getState().setCarouselActive(trigger.isActive)
+          useUI.getState().setCarouselActive(carousel?.isActive ?? false)
           if (trigger.isActive && !useUI.getState().sceneFailed) void import('../canvas/PhysicsPit')
         }
       })
@@ -90,6 +99,9 @@ export function useSectionTracking(): void {
       syncInitial()
     })
 
-    return () => triggers.forEach((t) => t.kill())
+    return () => {
+      triggers.forEach((t) => t.kill())
+      carousel?.kill()
+    }
   }, [])
 }

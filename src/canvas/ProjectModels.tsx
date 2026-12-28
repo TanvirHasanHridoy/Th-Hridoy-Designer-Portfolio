@@ -3466,7 +3466,7 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
       const isFocusSlot = focusing && i === focusIdx
       /* non-focused objects recede out of the frame while one is expanded */
       const wantPresence = focusing && i !== focusIdx ? 0 : 1
-      presence.current[i] = damp(presence.current[i], wantPresence, 2.8, dt)
+      presence.current[i] = damp(presence.current[i], wantPresence, wantPresence ? 2.8 : 7, dt)
       const pres = presence.current[i] * shrink
 
       if (isFocusSlot && focus > 0.001) {
