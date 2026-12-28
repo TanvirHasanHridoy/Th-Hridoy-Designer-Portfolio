@@ -43,7 +43,7 @@ function SoundToggle() {
       type="button"
       data-cursor-variant="magnetic"
       data-cursor=""
-      aria-label={soundOn ? 'Mute sound' : 'Enable sound'}
+      aria-label={soundOn ? 'Sound on' : 'Sound off'}
       title={soundOn ? 'Mute sound' : 'Enable sound'}
       onClick={() => setSoundOn(!soundOn)}
       className={cn(
@@ -88,6 +88,7 @@ function MenuButton() {
       data-cursor-variant="magnetic"
       data-cursor=""
       aria-expanded={menuOpen}
+      aria-controls="site-menu"
       onClick={() => setMenuOpen(!menuOpen)}
       className="pill pointer-events-auto btn-sweep"
     >

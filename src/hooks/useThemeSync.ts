@@ -27,10 +27,19 @@ export function useThemeSync(): void {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    gsap.to(document.documentElement, {
+    /* color transitions on buttons and links would chase the animated variables
+       and stay unreadable for most of the fade; index.css pauses them */
+    document.documentElement.dataset.themeSwitching = ''
+    const tween = gsap.to(document.documentElement, {
       ...PALETTE[theme],
       duration: 0.9,
       ease: 'power2.inOut',
+      onComplete: () => {
+        delete document.documentElement.dataset.themeSwitching
+      },
     })
+    return () => {
+      tween.kill()
+    }
   }, [theme])
 }

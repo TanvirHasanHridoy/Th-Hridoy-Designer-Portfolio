@@ -12,7 +12,6 @@
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.2.5",
     "@fontsource-variable/plus-jakarta-sans": "^5.2.5",
-    "@fontsource-variable/space-grotesk": "^5.2.5",
     "@fontsource-variable/syne": "^5.2.5",
     "@gsap/react": "^2.1.2",
     "@react-three/drei": "^10.7.9",

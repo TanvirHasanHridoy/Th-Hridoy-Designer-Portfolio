@@ -1,5 +1,6 @@
+import { useEffect } from 'react'
 import { useUI } from './store/store'
-import { useSmoothScroll } from './hooks/useSmoothScroll'
+import { scrollToSection, useSmoothScroll } from './hooks/useSmoothScroll'
 import { useAmbientAudio } from './hooks/useAmbientAudio'
 import { useHoverSounds } from './hooks/useHoverSounds'
 import { useThemeSync } from './hooks/useThemeSync'
@@ -43,6 +44,13 @@ export default function App() {
   useHoverSounds()
   useThemeSync()
   useSectionTracking()
+
+  /* direct links (/#work): the sections don't exist yet when the browser looks
+     for the anchor, so jump there once the intro has cleared */
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (ready && id && document.getElementById(id)) scrollToSection(`#${id}`, true)
+  }, [ready])
 
   return (
     <>

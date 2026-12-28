@@ -40,6 +40,19 @@ export default function MenuOverlay() {
     return () => window.removeEventListener('keydown', onKey)
   }, [setMenuOpen])
 
+  /* a press anywhere outside the card closes it (the header toggle handles
+     its own press, otherwise it would close and immediately reopen) */
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null
+      if (cardRef.current?.contains(t) || t?.closest('[aria-controls="site-menu"]')) return
+      setMenuOpen(false)
+    }
+    window.addEventListener('pointerdown', onDown)
+    return () => window.removeEventListener('pointerdown', onDown)
+  }, [menuOpen, setMenuOpen])
+
   /* keyboard focus — move into the card on open, hand back to the trigger on close */
   useEffect(() => {
     if (!menuOpen) return
@@ -97,12 +110,19 @@ export default function MenuOverlay() {
 
   const onNavigate = (target: string) => {
     setMenuOpen(false)
+    /* keep the address shareable; #hero is just the bare page */
+    window.history.pushState(
+      null,
+      '',
+      target === '#hero' ? window.location.pathname + window.location.search : target,
+    )
     window.setTimeout(() => scrollToSection(target), 80)
   }
 
   return (
     <div
       ref={cardRef}
+      id="site-menu"
       role="dialog"
       aria-label="Site navigation"
       aria-hidden={!menuOpen}
