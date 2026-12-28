@@ -402,7 +402,6 @@ export default function Footer() {
         <button
           type="button"
           onClick={() => setPortalOpen(true)}
-          aria-label="Open the labs portal"
           data-cursor="OPEN"
           data-cursor-variant="magnetic"
           className="pointer-events-auto flex w-full touch-manipulation items-center justify-between gap-4 rounded-full px-2 py-2.5 transition-colors duration-300 hover:bg-[color-mix(in_srgb,var(--c-fg)_6%,transparent)] md:gap-6 md:px-4"

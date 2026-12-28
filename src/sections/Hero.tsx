@@ -45,7 +45,7 @@ export default function Hero() {
       <div className="flex items-end justify-between">
         <span className="eyebrow">react • three.js • gsap • node</span>
         <div className="flex flex-col items-center gap-2">
-          <span className="eyebrow scroll-pulse">scroll to explore</span>
+          <span className="eyebrow">scroll to explore</span>
           <span
             className="block w-px overflow-hidden"
             style={{ height: 42, background: 'color-mix(in srgb, var(--c-fg) 25%, transparent)' }}

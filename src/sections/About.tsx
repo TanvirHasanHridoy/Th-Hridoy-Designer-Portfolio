@@ -22,6 +22,15 @@ export default function About() {
   /* mobile stack carousel — one category per card, swipe or arrows */
   const stackRef = useRef<HTMLDivElement>(null)
   const [stackIndex, setStackIndex] = useState(0)
+  /* below `sm` the stack scrolls sideways, so keyboards must be able to reach it */
+  const [stackScrolls, setStackScrolls] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639.98px)')
+    const sync = () => setStackScrolls(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
 
   /* soft per-card reveal as blocks enter the viewport */
   useEffect(() => {
@@ -153,7 +162,6 @@ export default function About() {
                     fontSize: '2rem',
                     letterSpacing: '-0.03em',
                     color: 'var(--c-accent-ink)',
-                    opacity: 0.55,
                   }}
                 >
                   TH
@@ -261,6 +269,7 @@ export default function About() {
         <div
           ref={stackRef}
           id="stack-carousel"
+          tabIndex={stackScrolls ? 0 : undefined}
           role="region"
           aria-roledescription="carousel"
           aria-label="Tech stack categories"
@@ -370,7 +379,7 @@ export default function About() {
                       fontSize: 'clamp(1.6rem, 2.6vw, 2.2rem)',
                       letterSpacing: '-0.03em',
                       color: 'var(--c-accent-ink)',
-                      opacity: 0.55,
+                      opacity: 0.85,
                     }}
                   >
                     {row.year}

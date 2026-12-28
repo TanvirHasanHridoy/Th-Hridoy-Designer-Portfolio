@@ -58,8 +58,8 @@ export default function Lab() {
           />
           <button
             type="button"
-            data-cursor="THROW"
-            data-cursor-variant="drag"
+            data-cursor=""
+            data-cursor-variant="magnetic"
             onClick={() => scrollToSection('#contact')}
             className="pill btn-sweep btn-blank"
           >
