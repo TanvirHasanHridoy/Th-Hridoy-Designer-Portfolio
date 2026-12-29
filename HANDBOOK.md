@@ -585,3 +585,58 @@ src/sections/Footer.tsx, HANDBOOK.md.
 
 ### E. Files touched this session
 `src/canvas/ProjectModels.tsx`, `src/data/projects.ts`, `src/sections/FeaturedWork.tsx`, `src/components/layout/PortalOverlay.tsx`, `HANDBOOK.md`.
+
+
+## 13. REBUILD - pages, two languages, speed (2026-12-29)
+
+This section wins wherever an older one disagrees. The preloader, ScrollTrigger
+sections, drei, footer portal, `SceneCanvas`, `App.tsx` and the
+`useThemeSync` hook described above no longer exist.
+
+**Pages.** `src/routes.ts` lists every page. Each exists in English and, under
+`/de`, in German. `src/page.tsx` loads one page's component and texts; the browser
+(`main.tsx`) and the build (`entry-server.tsx`) both go through it, so the
+markup always matches. Links are plain `<a>` tags: there is no client-side
+router, and `@view-transition` in `index.css` does the cross-fade.
+
+**Build.** `npm run build` = type-check, client build, server build, then
+`scripts/prerender.mjs`, which writes one HTML file per page and language, with
+title, description, hreflang and preloads, and the sitemap. `vercel.json` has
+`cleanUrls`, so `/work/jobflow` serves `work/jobflow.html`.
+A new page needs: a key in `ROUTES`, a case in `page.tsx`, an entry in
+`meta.ts` (pages with their own content file bring their own title).
+
+**Texts.** `src/i18n/{en,de}.ts` for everything short (German is typed against
+English, so a missing text is a build error), `src/content/work` and
+`src/content/notes` for the long ones, `src/pages/Legal.tsx` for Impressum
+and privacy. Change both languages together. Only write what can be checked in the
+code or on the live sites. The privacy notice must list whatever is stored or sent.
+
+**Hero tiles.** Each tile is a link. Its colour (`.tile-fill`, z-index -1) is
+behind the canvas (0) and its label (10) in front. `Hero.tsx` measures the tiles
+into `scrollStore.heroStage`; `ProjectModels.tsx` fits each object into its tile
+(`EXTENT`). `body` must have no background, or it hides the colours. Pictures in
+`public/objects` stand in until `sceneReady`, and stay if WebGL is missing.
+
+**3D code.** Loaded after the page, when the browser is idle (`Scene.tsx`).
+`canvas/Renderer.tsx` replaces R3F's `<Canvas>` and registers only the Three.js
+classes the scenes use. A new JSX element must be added to its `extend()` call.
+
+**Motion.** `utils/motion.ts`: `data-motion-off` on `<html>`, from the header
+button or the device setting. Models freeze but still play a feature on request.
+
+**Without JavaScript.** Everything is readable; add `needs-js` to controls that
+would do nothing.
+
+**Videos and the app file.** See `src/media/README.md`. Nothing shows until a
+file with the right name is there.
+
+**Job match.** `src/match/skills.ts`: names, spellings and where each skill can be
+seen. Only list a project that really shows it. The page says "about 80" skills.
+
+**Pictures of the objects.** `public/objects/<slug>.webp` (whole object) and
+`<slug>-1..5.webp` (features, in `FEATURE_ACTIONS` order) are screenshots of the 3D
+models with a transparent background. Redo them if a model changes.
+
+**Analytics.** Vercel Web Analytics, without cookies, loaded in `main.tsx` on the live
+domain only. Described in the privacy notice.

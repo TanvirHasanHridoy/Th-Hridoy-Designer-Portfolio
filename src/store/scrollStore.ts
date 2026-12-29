@@ -49,11 +49,19 @@ export const scrollStore = {
     dragging: false,
     /** slow ambient drift until the user first interacts */
     interacted: false,
+    /** project the DOM asks to bring to the front (-1 = none); the canvas picks
+        it up, runs the tween and clears it */
+    turnTo: -1,
   },
 
-  /** Free area above the hero headline, in page pixels (measured in Hero.tsx);
-      the three project objects stand in it. `active` while they do. */
-  heroStage: { x: 0, y: 0, w: 0, h: 0, active: false },
+  /** The three project tiles in the hero, in page pixels (measured in
+      Hero.tsx); each object stands in its tile and scrolls away with it.
+      `active` while they do; `hover` is the tile under the pointer or focus. */
+  heroStage: {
+    tiles: [] as Array<{ x: number; y: number; w: number; h: number }>,
+    active: false,
+    hover: -1,
+  },
 
   /** Lab shapes: the canvas writes where each one is on screen, the section
       reads it to decide whether a press lands on a shape and which one is held */
@@ -68,9 +76,6 @@ export const scrollStore = {
   /** Click counter — the DOM bump when the user taps the active model;
       model components watch this and run their demo sequences */
   modelPulse: 0,
-  /** Screen-space hit circle of the featured model root; written every frame.
-      `ok=false` while the model is faded out / inactive (no DOM hit tests). */
-  modelRect: { x: 0, y: 0, r: 0, ok: false } as { x: number; y: number; r: number; ok: boolean },
   /** Screen-space hit circles for ALL three project slots — lets the DOM
       open a side (off-center) object directly by tapping it in the ring */
   slotRects: [0, 1, 2].map(() => ({ x: 0, y: 0, r: 0, ok: false })) as Array<{

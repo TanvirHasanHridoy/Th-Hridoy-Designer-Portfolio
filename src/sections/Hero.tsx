@@ -1,85 +1,99 @@
 import { useEffect, useRef } from 'react'
-import MaskedLines from '../components/ui/MaskedLines'
-import Magnetic from '../components/ui/Magnetic'
-import { navigateTo } from '../hooks/useSmoothScroll'
-import { scrollStore } from '../store/scrollStore'
+import { ArrowRight } from 'lucide-react'
+import Lines from '../components/ui/Lines'
+import { PROJECTS } from '../data/projects'
 import { PROFILE } from '../data/profile'
+import { useCopy, useHref } from '../i18n'
+import { scrollStore } from '../store/scrollStore'
+import { useUI } from '../store/store'
 
 /**
- * Hero — who, what, and two ways on. The three project objects from the canvas
- * stand in the free area above the text; that area is an empty element here,
- * measured for the canvas, so they can never overlap the headline.
+ * Hero — the projects first, then who built them. Each project is a link to its
+ * page: a coloured tile with the object in it. The tile's colour sits behind
+ * the canvas and the link in front of it, so the live 3D object stands inside
+ * the link; until the 3D has loaded (or if it can't) a picture of the same
+ * object takes its place.
  */
 export default function Hero() {
-  const stageRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const sceneReady = useUI((s) => s.sceneReady)
+  const copy = useCopy()
+  const href = useHref()
 
   useEffect(() => {
-    const el = stageRef.current
-    if (!el) return
+    const list = listRef.current
+    if (!list) return
     const measure = () => {
-      const r = el.getBoundingClientRect()
-      const stage = scrollStore.heroStage
-      stage.x = r.left
-      stage.y = r.top + window.scrollY
-      stage.w = r.width
-      stage.h = r.height
+      scrollStore.heroStage.tiles = Array.from(
+        list.querySelectorAll<HTMLElement>('[data-object]'),
+        (el) => {
+          const r = el.getBoundingClientRect()
+          return { x: r.left, y: r.top + window.scrollY, w: r.width, h: r.height }
+        },
+      )
     }
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
+    observer.observe(list)
+    void document.fonts?.ready.then(measure)
+    return () => {
+      observer.disconnect()
+      scrollStore.heroStage.tiles = []
+      scrollStore.heroStage.hover = -1
+    }
   }, [])
 
-  return (
-    <section
-      id="hero"
-      className="page-x relative flex min-h-[100svh] flex-col pb-8 pt-20 md:pb-10 md:pt-24"
-    >
-      <div ref={stageRef} aria-hidden className="min-h-6 flex-1" />
+  const point = (i: number) => () => {
+    scrollStore.heroStage.hover = i
+  }
 
-      <div>
-        <p className="mb-4 flex items-center gap-3 md:mb-5">
-          <span className="inline-block size-2 rounded-full bg-accent" />
-          <span className="eyebrow">
-            {PROFILE.name}, {PROFILE.location}
-          </span>
-        </p>
-        <MaskedLines
-          as="h1"
-          reveal
-          lines={[
-            'I build full-stack web apps,',
-            'real-time 3D graphics &',
-            'interactive experiences.',
-          ]}
-          className="display-xl"
-        />
-        <p className="mt-6 max-w-[46ch] text-[1.05rem] leading-relaxed md:text-[1.15rem]">
-          {PROFILE.intro}
-        </p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Magnetic strength={0.35}>
+  return (
+    <section id="hero" className="hero page-x">
+      <ul ref={listRef} aria-label={copy.hero.objects} className="hero-tiles" data-live={sceneReady ? '' : undefined}>
+        {PROJECTS.map((project, i) => (
+          <li key={project.id} data-project={project.slug}>
             <a
-              href="#work"
-              onClick={(e) => {
-                e.preventDefault()
-                navigateTo('#work')
-              }}
-              className="pill btn-solid !px-6 !py-4 !text-[0.95rem]"
+              href={href(`work/${project.slug}`)}
+              className="tile"
+              onPointerEnter={point(i)}
+              onPointerLeave={point(-1)}
+              onFocus={point(i)}
+              onBlur={point(-1)}
             >
-              See the work
+              <span aria-hidden className="tile-fill" />
+              <span data-object className="tile-object">
+                <img src={`/objects/${project.slug}.webp`} alt="" width={720} height={720} fetchPriority="high" />
+              </span>
+              <span className="tile-label">
+                <span className="tile-title">{project.title}</span>
+                <span className="tile-kind">{copy.projects[project.id].kind}</span>
+                <ArrowRight size={20} aria-hidden className="tile-arrow" />
+              </span>
             </a>
-          </Magnetic>
-          <a
-            href="#contact"
-            onClick={(e) => {
-              e.preventDefault()
-              navigateTo('#contact')
-            }}
-            className="pill btn-blank !px-6 !py-4 !text-[0.95rem]"
-          >
-            Contact me
-          </a>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hero-text">
+        <div>
+          <p className="text-[0.95rem] font-semibold">
+            {PROFILE.name}, {copy.place}
+          </p>
+          <Lines as="h1" lines={copy.hero.headline} className="display-xl mt-3" />
+        </div>
+        <div className="hero-side">
+          <p className="max-w-[46ch] text-[1.05rem] leading-relaxed">{copy.hero.intro}</p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <a href="#work" className="pill btn-solid !px-6 !py-4 !text-[0.95rem]">
+              {copy.hero.seeWork}
+            </a>
+            <a href="#contact" className="pill btn-blank !px-6 !py-4 !text-[0.95rem]">
+              {copy.hero.contact}
+            </a>
+          </div>
+          <p className="small mt-6 max-w-[46ch]">
+            <span className="font-semibold text-fg">{copy.hero.now}</span> {copy.hero.nowText}
+          </p>
         </div>
       </div>
     </section>

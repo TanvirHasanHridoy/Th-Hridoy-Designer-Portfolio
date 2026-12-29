@@ -1,186 +1,94 @@
 import { useEffect, useRef } from 'react'
-import gsap from 'gsap'
-import { ArrowUpRight } from 'lucide-react'
+import { useCopy, useHref } from '../../i18n'
 import { useUI } from '../../store/store'
-import { NAV_ITEMS } from '../../data/navigation'
-import { navigateTo } from '../../hooks/useSmoothScroll'
-import { cn } from '../../utils/cn'
+import { PROFILE } from '../../data/profile'
 import { GithubMark, LinkedinMark } from '../ui/BrandIcons'
-
-const MENU_ITEMS = [{ label: 'Home', target: '#hero' }, ...NAV_ITEMS]
-
-const SOCIALS = [
-  { label: 'GitHub', href: 'https://github.com/TanvirHasanHridoy/' },
-  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/th-hridoy/' },
-] as const
+import { LanguageLink, MotionToggle, ThemeToggle } from '../ui/Settings'
+import { useNavItems } from './nav'
 
 /**
- * Navigation card for phones and small tablets, anchored under the header
- * pills. From 900px up the header shows the links directly.
- * Visibility is React-authoritative (inline `visibility` from menuOpen) so
- * the card can never ghost-stay open; gsap only runs entrance/exit tweens.
+ * Navigation card for phones and small tablets, anchored under the header.
+ * From 900px up the header shows the links directly. Opening and closing is a
+ * CSS transition on `data-open`.
  */
 export default function MenuOverlay() {
   const menuOpen = useUI((s) => s.menuOpen)
   const setMenuOpen = useUI((s) => s.setMenuOpen)
+  const copy = useCopy()
+  const href = useHref()
+  const items = useNavItems()
   const cardRef = useRef<HTMLDivElement>(null)
-  const itemsRef = useRef<HTMLElement[]>([])
-  const previousFocus = useRef<HTMLElement | null>(null)
 
-  /* Escape closes */
+  /* Escape closes; so does a press anywhere outside the card (the header button
+     handles its own press, otherwise it would close and immediately reopen) */
   useEffect(() => {
+    if (!menuOpen) return
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const card = cardRef.current
+    card?.querySelector<HTMLElement>('a')?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMenuOpen(false)
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [setMenuOpen])
-
-  /* a press anywhere outside the card closes it (the header toggle handles
-     its own press, otherwise it would close and immediately reopen) */
-  useEffect(() => {
-    if (!menuOpen) return
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null
-      if (cardRef.current?.contains(t) || t?.closest('[aria-controls="site-menu"]')) return
+      if (card?.contains(t) || t?.closest('[aria-controls="site-menu"]')) return
       setMenuOpen(false)
     }
+    /* tabbing out of the card closes it, so focus is never behind it */
+    const onFocusOut = (e: FocusEvent) => {
+      const next = e.relatedTarget as Element | null
+      if (next && !card?.contains(next) && !next.closest('[aria-controls="site-menu"]')) setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
     window.addEventListener('pointerdown', onDown)
-    return () => window.removeEventListener('pointerdown', onDown)
-  }, [menuOpen, setMenuOpen])
-
-  /* keyboard focus — move into the card on open, hand back to the trigger on close */
-  useEffect(() => {
-    if (!menuOpen) return
-    previousFocus.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    /* wait out the first tween tick (autoAlpha starts hidden) */
-    const focusTimer = window.setTimeout(() => {
-      cardRef.current
-        ?.querySelector<HTMLElement>('[data-menu-item]')
-        ?.focus({ preventScroll: true })
-    }, 120)
+    card?.addEventListener('focusout', onFocusOut)
     return () => {
-      window.clearTimeout(focusTimer)
-      previousFocus.current?.focus({ preventScroll: true })
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onDown)
+      card?.removeEventListener('focusout', onFocusOut)
+      if (card?.contains(document.activeElement)) opener?.focus({ preventScroll: true })
     }
-  }, [menuOpen])
-
-  /* Entrance / exit tweens (visibility itself stays with React) */
-  useEffect(() => {
-    const card = cardRef.current
-    if (!card) return
-    /* dedupe ref-collection (StrictMode remounts can double-register) */
-    const items = Array.from(new Set(itemsRef.current))
-
-    card.style.pointerEvents = menuOpen ? 'auto' : 'none'
-
-    if (menuOpen) {
-      /* card arrives fast so the item masks never read as empty rows */
-      gsap.fromTo(
-        card,
-        { y: 26, scale: 0.92, autoAlpha: 0 },
-        { y: 0, scale: 1, autoAlpha: 1, duration: 0.42, ease: 'expo.out' },
-      )
-      gsap.fromTo(
-        items,
-        { yPercent: 118 },
-        {
-          yPercent: 0,
-          duration: 0.55,
-          ease: 'expo.out',
-          stagger: 0.04,
-          delay: 0.05,
-        },
-      )
-    } else {
-      gsap.to(card, {
-        y: 18,
-        scale: 0.94,
-        autoAlpha: 0,
-        duration: 0.4,
-        ease: 'power2.in',
-      })
-    }
-  }, [menuOpen])
-
-  const onNavigate = (target: string) => {
-    setMenuOpen(false)
-    window.setTimeout(() => navigateTo(target), 80)
-  }
+  }, [menuOpen, setMenuOpen])
 
   return (
     <div
       ref={cardRef}
       id="site-menu"
       role="dialog"
-      aria-label="Site navigation"
-      aria-hidden={!menuOpen}
+      aria-label={copy.nav.menuLabel}
       inert={!menuOpen}
-      className={cn(
-        'fixed min-[900px]:hidden right-5 top-[84px] z-50 max-h-[calc(100svh-6.5rem)] w-[min(92vw,420px)] overflow-y-auto overscroll-contain rounded-[28px] border border-line shadow-[0_24px_72px_-24px_rgb(10_10_14/0.3)] md:right-7 md:top-[92px]',
-      )}
-      style={{
-        background: 'color-mix(in srgb, var(--c-bg) 90%, transparent)',
-        backdropFilter: 'blur(18px)',
-        WebkitBackdropFilter: 'blur(18px)',
-        visibility: menuOpen ? 'visible' : 'hidden',
-        scrollbarWidth: 'thin',
-      }}
-      data-menu-card
+      data-open={menuOpen ? '' : undefined}
       data-lenis-prevent=""
+      className="menu-card min-[900px]:hidden"
     >
-      <div className="flex flex-col px-6 pb-5 pt-4 md:px-8 md:pt-5">
-        <nav className="flex flex-col">
-          {MENU_ITEMS.map((item) => (
-            <div
-              key={item.target}
-              className="line-mask border-b border-line last:border-b-0"
-            >
-              <a
-                ref={(el) => {
-                  if (el) itemsRef.current[itemsRef.current.length] = el
-                }}
-                href={item.target}
-                data-menu-item
-                onClick={(e) => {
-                  e.preventDefault()
-                  onNavigate(item.target)
-                }}
-                className="group flex items-baseline gap-4 py-2.5 md:py-3"
-              >
-                <span
-                  className="font-display text-[clamp(1.7rem,4.5vw,2.3rem)] font-semibold tracking-tight"
-                  style={{ lineHeight: 1.1 }}
-                >
-                  {item.label}
-                </span>
-                <ArrowUpRight
-                  size={22}
-                  className="ml-auto shrink-0 self-center text-muted opacity-0 transition-all duration-500 group-hover:rotate-45 group-hover:text-accent-ink group-hover:opacity-100"
-                  style={{ transitionTimingFunction: 'var(--e-io)' }}
-                />
-              </a>
-            </div>
-          ))}
-        </nav>
-
-        <div className="mt-6 flex items-center justify-between border-t border-line pt-4">
-          <span className="eyebrow">Chemnitz, Germany</span>
-          <div className="flex items-center gap-1.5">
-            {SOCIALS.map((social) => (
-              <a
-                key={social.label}
-                href={social.href}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={social.label}
-                className="grid size-9 place-items-center rounded-full border border-line text-muted transition-colors duration-300 hover:border-accent hover:text-accent-ink"
-              >
-                {social.label === 'GitHub' ? <GithubMark /> : <LinkedinMark />}
-              </a>
-            ))}
-          </div>
+      <nav aria-label={copy.nav.label} className="flex flex-col">
+        {[{ label: copy.nav.home, href: href('home'), current: false }, ...items, { label: copy.nav.match, href: href('match'), current: false }].map((item) => (
+          <a
+            key={item.href}
+            href={item.href}
+            data-home={item.href === href('home') ? '' : undefined}
+            aria-current={item.current ? 'true' : undefined}
+            onClick={() => setMenuOpen(false)}
+            className="border-b border-line py-2.5 font-display text-[1.6rem] font-semibold leading-tight tracking-tight"
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <LanguageLink labelled />
+        <ThemeToggle labelled />
+        <MotionToggle labelled />
+      </div>
+      <div className="mt-5 flex items-center justify-between">
+        <span className="small">{copy.place}</span>
+        <div className="flex items-center gap-1.5">
+          <a href={PROFILE.links.github} target="_blank" rel="noreferrer" aria-label="GitHub" className="icon-button border border-line">
+            <GithubMark />
+          </a>
+          <a href={PROFILE.links.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="icon-button border border-line">
+            <LinkedinMark />
+          </a>
         </div>
       </div>
     </div>

@@ -1,79 +1,99 @@
 import { useEffect, type RefObject } from 'react'
-import Lenis from 'lenis'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { prefersReducedMotion } from '../utils/motion'
+import type Lenis from 'lenis'
+import { motionOff, onMotionChange } from '../utils/motion'
 import { scrollStore, initPointerTracking, tickStores } from '../store/scrollStore'
 
-gsap.registerPlugin(ScrollTrigger)
-
-/** Module-level Lenis handle — lets header / menu buttons drive scroll. */
-export const lenisRef: RefObject<Lenis | null> = { current: null }
+/** Module-level Lenis handle: null until it has loaded, or while motion is off. */
+const lenisRef: RefObject<Lenis | null> = { current: null }
 
 export function scrollToSection(target: string, immediate = false): void {
-  const lenis = lenisRef.current
-  if (!lenis) return
-  lenis.scrollTo(target, {
-    immediate: immediate || prefersReducedMotion(),
-    duration: 1.5,
-    easing: (t: number) => 1 - Math.pow(1 - t, 4),
-  })
+  const el = document.querySelector<HTMLElement>(target)
+  if (!el) return
+  if (immediate || !lenisRef.current) {
+    el.scrollIntoView({ behavior: immediate || motionOff() ? 'instant' : 'smooth' })
+    return
+  }
+  lenisRef.current.scrollTo(el, { duration: 1.2, easing: (t: number) => 1 - Math.pow(1 - t, 4) })
 }
 
 /** In-page navigation: glide to a section and keep the address shareable. */
-export function navigateTo(target: string): void {
+function navigateTo(hash: string): void {
   /* #hero is just the bare page */
   window.history.pushState(
     null,
     '',
-    target === '#hero' ? window.location.pathname + window.location.search : target,
+    hash === '#hero' ? window.location.pathname + window.location.search : hash,
   )
-  scrollToSection(target)
+  scrollToSection(hash)
+  /* keyboard users continue from where the page went */
+  const el = document.querySelector<HTMLElement>(hash)
+  if (el && !el.hasAttribute('tabindex')) el.tabIndex = -1
+  el?.focus({ preventScroll: true })
 }
 
 /**
- * Wires Lenis into both the gsap.ticker (single render clock shared with
- * every useFrame in the WebGL canvas) and the ScrollTrigger update cycle.
+ * The one clock of the home page and the Lab: smooth wheel scrolling (Lenis,
+ * loaded after the page is readable) and the per-frame store the 3D reads.
+ * Links are plain anchors everywhere; those pointing at a section of the page
+ * we are already on are caught here and glide instead of jumping.
  */
-export function useSmoothScroll(): void {
+export function useSmoothScroll(smooth = true): void {
   useEffect(() => {
-    /* honor prefers-reduced-motion: no smoothing, no wheel hijack */
-    const reduce = prefersReducedMotion()
-    const lenis = new Lenis({
-      lerp: reduce ? 1 : 0.09,
-      smoothWheel: !reduce,
-      syncTouch: false,
-    })
-    lenisRef.current = lenis
-
+    let alive = true
+    let raf = 0
     const removePointer = initPointerTracking()
 
-    const onScroll = (l: Lenis) => {
-      scrollStore.scrollY = l.scroll
-      scrollStore.scrollVelocity = l.velocity ?? 0
-      scrollStore.scrollProgress = l.limit > 0 ? l.scroll / l.limit : 0
-      ScrollTrigger.update()
+    const syncLenis = async () => {
+      if (!smooth || motionOff()) {
+        lenisRef.current?.destroy()
+        lenisRef.current = null
+        return
+      }
+      if (lenisRef.current) return
+      const { default: Lenis } = await import('lenis')
+      if (!alive || motionOff() || lenisRef.current) return
+      lenisRef.current = new Lenis({ lerp: 0.09, smoothWheel: true, syncTouch: false })
     }
-    lenis.on('scroll', onScroll)
+    void syncLenis()
+    const stopMotion = onMotionChange(() => void syncLenis())
 
-    let lastTime = 0
-    const tick = (time: number) => {
-      const dt = Math.min(time - lastTime, 0.05)
-      lastTime = time
-      lenis.raf(time * 1000) // gsap ticker is seconds, lenis wants ms
+    let lastTime = performance.now()
+    let lastY = window.scrollY
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick)
+      const dt = Math.min((now - lastTime) / 1000, 0.05)
+      lastTime = now
+      lenisRef.current?.raf(now)
+      const y = window.scrollY
+      const limit = document.documentElement.scrollHeight - window.innerHeight
+      scrollStore.scrollY = y
+      scrollStore.scrollVelocity = y - lastY
+      scrollStore.scrollProgress = limit > 0 ? y / limit : 0
+      lastY = y
       tickStores(dt)
     }
-    gsap.ticker.add(tick)
-    gsap.ticker.lagSmoothing(0)
+    raf = requestAnimationFrame(tick)
 
-    ScrollTrigger.config({ ignoreMobileResize: true })
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const link = (e.target as Element | null)?.closest?.('a')
+      if (!link || link.target === '_blank' || link.origin !== window.location.origin) return
+      if (link.pathname !== window.location.pathname) return
+      const hash = link.hash || (link.hasAttribute('data-home') ? '#hero' : '')
+      if (!hash || !document.querySelector(hash)) return
+      e.preventDefault()
+      navigateTo(hash)
+    }
+    document.addEventListener('click', onClick)
 
     return () => {
-      gsap.ticker.remove(tick)
-      gsap.ticker.lagSmoothing(true)
+      alive = false
+      cancelAnimationFrame(raf)
+      document.removeEventListener('click', onClick)
+      stopMotion()
       removePointer()
-      lenis.destroy()
+      lenisRef.current?.destroy()
       lenisRef.current = null
     }
-  }, [])
+  }, [smooth])
 }

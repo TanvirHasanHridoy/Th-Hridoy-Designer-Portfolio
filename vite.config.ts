@@ -2,35 +2,28 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
-  server: {
-    port: 5173,
-    open: false,
-  },
+  /* files dropped into src/media (see src/data/media.ts) */
+  assetsInclude: ['**/*.apk', '**/*.vtt'],
   build: {
     target: 'esnext',
-    chunkSizeWarningLimit: 2400,
+    manifest: !isSsrBuild, // read by scripts/prerender.mjs, then deleted
+    copyPublicDir: !isSsrBuild,
+    chunkSizeWarningLimit: 2400, // the physics engine is one WebAssembly file
     rollupOptions: {
-      output: {
-        manualChunks(id: string) {
-          if (!id.includes('node_modules')) return undefined
-          if (id.includes('rapier')) return 'rapier' // only needed in the physics pit
-          if (
-            id.includes('three') ||
-            id.includes('postprocessing') ||
-            id.includes('monogrid') ||
-            id.includes('maath') ||
-            id.includes('stats-gl')
-          ) {
-            return 'three'
-          }
-          if (id.includes('gsap')) return 'gsap'
-          if (id.includes('lenis') || id.includes('zustand') || id.includes('lucide')) return 'app-vendor'
-          return 'vendor'
-        },
-      },
+      output: isSsrBuild
+        ? {}
+        : {
+            manualChunks(id: string) {
+              if (!id.includes('node_modules')) return undefined
+              if (id.includes('rapier')) return 'rapier' // Lab only
+              if (/node_modules\/(three|postprocessing|@react-three\/fiber|its-fine|react-use-measure|suspend-react)\//.test(id)) return 'three'
+              if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react'
+              return undefined
+            },
+          },
     },
   },
-})
+}))

@@ -1,21 +1,38 @@
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import gsap from 'gsap'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import '@fontsource-variable/syne'
 import '@fontsource-variable/plus-jakarta-sans'
-import '@fontsource-variable/jetbrains-mono'
 import './styles/index.css'
-import App from './App'
-import { onReducedMotionChange } from './utils/motion'
+import { loadPage } from './page'
+import { alwaysDark, parsePath } from './routes'
 
-/* prefers-reduced-motion: every gsap tween still reaches its end state, it just
-   gets there immediately (the ticker that drives scrolling is unaffected) */
-onReducedMotionChange((reduced) => {
-  gsap.globalTimeline.timeScale(reduced ? 1000 : 1)
+const { key, lang } = parsePath(window.location.pathname)
+const root = document.getElementById('root')!
+
+void loadPage(key, lang).then((page) => {
+  const app = <StrictMode>{page}</StrictMode>
+  if (root.firstElementChild) {
+    hydrateRoot(root, app) // prerendered (every real build)
+    return
+  }
+  /* the dev server sends an empty page */
+  document.documentElement.lang = lang
+  if (alwaysDark(key)) {
+    document.documentElement.setAttribute('data-theme-fixed', '')
+    document.documentElement.dataset.theme = 'dark'
+  }
+  createRoot(root).render(app)
 })
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+/* Cookie-free page counts (Vercel Web Analytics), on the live site only. The
+   privacy notice describes them; change both together. */
+if (/(^|\.)devhridoy\.site$/.test(window.location.hostname)) {
+  const w = window as unknown as { va?: (...args: unknown[]) => void; vaq?: unknown[] }
+  w.va ??= (...args) => {
+    ;(w.vaq ??= []).push(args)
+  }
+  const script = document.createElement('script')
+  script.src = '/_vercel/insights/script.js'
+  script.defer = true
+  document.head.append(script)
+}

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Vector3, type PerspectiveCamera } from 'three'
 import { Physics, RigidBody, type RapierRigidBody } from '@react-three/rapier'
-import { RoundedBox } from '@react-three/drei'
+import { motionOff } from '../utils/motion'
 import { useUI } from '../store/store'
+import { RoundedBox } from './RoundedBox'
 import { playCue } from '../audio/engine'
 import { scrollStore } from '../store/scrollStore'
 
@@ -17,7 +18,8 @@ import { scrollStore } from '../store/scrollStore'
  * against that and sets `pit.held`. The held shape follows the pointer and
  * keeps its speed when released.
  *
- * Mounted only while the section is on screen.
+ * With motion off the shapes stand still until the visitor grabs or throws one,
+ * and for a few seconds after.
  */
 
 type BodyKind = 'sphere' | 'capsule' | 'roundcube'
@@ -238,10 +240,27 @@ function PitWorld() {
 }
 
 export function PhysicsPit() {
-  const pitActive = useUI((s) => s.pitActive)
-  if (!pitActive) return null
+  const [still, setStill] = useState(false)
+  /* starts out awake, so the shapes find their places before they hold still */
+  const awakeFor = useRef(3)
+  const lastToss = useRef(scrollStore.pit.scatter)
+
+  useEffect(() => {
+    useUI.getState().setSceneReady(true)
+    return () => useUI.getState().setSceneReady(false)
+  }, [])
+
+  useFrame((_, delta) => {
+    const { held, scatter } = scrollStore.pit
+    if (held >= 0 || scatter !== lastToss.current) awakeFor.current = 4
+    lastToss.current = scatter
+    awakeFor.current -= Math.min(delta, 0.05)
+    const next = motionOff() && awakeFor.current <= 0
+    if (next !== still) setStill(next)
+  })
+
   return (
-    <Physics gravity={[0, 0, 0]} timeStep="vary">
+    <Physics gravity={[0, 0, 0]} timeStep="vary" paused={still}>
       <PitWorld />
     </Physics>
   )

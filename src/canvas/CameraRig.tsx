@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Group, Vector3 } from 'three'
 import { scrollStore, damp } from '../store/scrollStore'
-import { prefersReducedMotion } from '../utils/motion'
+import { motionOff } from '../utils/motion'
 
 /**
  * Per-section camera choreography. Damps between discrete framing targets in
@@ -14,7 +14,7 @@ const FRAMES: Array<{ position: [number, number, number]; look: [number, number,
   { position: [1.6, 0.4, 9.2], look: [-1.2, 0.4, 0] }, // about
   { position: [0, 0.4, 12.2], look: [0, 0.15, 0] }, // work carousel
   { position: [0, 0.1, 7.6], look: [0, -0.2, 0] }, // physics pit
-  { position: [0, -0.6, 10.5], look: [0, -0.6, 0] }, // footer portal
+  { position: [0, -0.6, 10.5], look: [0, -0.6, 0] }, // contact
 ]
 
 export function CameraRig() {
@@ -27,7 +27,7 @@ export function CameraRig() {
 
     /* reduced motion: cut straight to the section framing — no dolly, no
        parallax */
-    if (prefersReducedMotion()) {
+    if (motionOff()) {
       const still = FRAMES[Math.min(activeSection, FRAMES.length - 1)]
       scrollStore.entrance = 1
       camera.position.set(...still.position)

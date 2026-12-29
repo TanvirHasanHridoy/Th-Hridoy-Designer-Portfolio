@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import gsap from 'gsap'
-import { useFrame } from '@react-three/fiber'
-import { RoundedBox } from '@react-three/drei'
+import { useFrame, type RenderCallback } from '@react-three/fiber'
 import * as THREE from 'three'
 import { PROJECTS } from '../data/projects'
 import { playCue } from '../audio/engine'
 import { scrollStore, damp } from '../store/scrollStore'
-import { prefersReducedMotion } from '../utils/motion'
+import { motionOff } from '../utils/motion'
 import { useUI } from '../store/store'
+import { RoundedBox } from './RoundedBox'
 
 /**
  * PROJECT OBJECTS — the project carousel itself. The three flagship builds
@@ -39,8 +39,7 @@ import { useUI } from '../store/store'
  *     scrollStore.modelSpin by FeaturedWork and integrated here
  *   • hover    — manual raycast every frame from scrollStore.pointer
  *   • hitzones — each object projects its world position into a screen-space
- *                circle in scrollStore.slotRects (modelRect mirrors the
- *                featured one) for DOM tap hit-tests
+ *                circle in scrollStore.slotRects for DOM tap hit-tests
  *   • click    — FeaturedWork bumps scrollStore.modelPulse; models watch
  *                the counter and run their feature demo sequences
  */
@@ -81,12 +80,30 @@ function makeTex(w: number, h: number, paint: (g: CanvasRenderingContext2D) => v
   return t
 }
 
-const MONO = (px: number, w = 500) => `${w} ${px}px "JetBrains Mono Variable", ui-monospace, monospace`
 const SYNE = (px: number, w = 700) => `${w} ${px}px "Syne Variable", system-ui, sans-serif`
 const JAK = (px: number, w = 700) => `${w} ${px}px "Plus Jakarta Sans Variable", system-ui, sans-serif`
 
 const TAU = Math.PI * 2
-const reduced = prefersReducedMotion
+const reduced = motionOff
+
+/** seconds left in which the objects may move although motion is off, because the
+    visitor just played something on them (counted down by the stage) */
+let playing = 0
+
+/**
+ * The objects' own clock. With motion off they stand still in a settled pose
+ * (the first frame runs four seconds ahead) and only move while the visitor is
+ * playing a feature.
+ */
+function useModelFrame(run: RenderCallback) {
+  const settled = useRef(false)
+  useFrame((state, delta) => {
+    if (!reduced() || playing > 0) run(state, delta)
+    else if (settled.current) run(state, 0)
+    else for (let i = 0; i < 80; i += 1) run(state, 0.05)
+    settled.current = true
+  })
+}
 
 export interface ModelProps {
   hovering: MutableRefObject<boolean>
@@ -165,7 +182,7 @@ function HotspotRing({
 
     g.visible = true
     g.position.set(cur.current.x, cur.current.y, cur.current.z)
-    const pulse = cur.current.r * (1 + Math.sin(t.current * 3.4) * 0.045)
+    const pulse = cur.current.r * (1 + (reduced() ? 0 : Math.sin(t.current * 3.4) * 0.045))
     g.scale.setScalar(pulse)
     /* billboard: the locator stays readable while the object is rotated */
     g.lookAt(state.camera.position)
@@ -526,7 +543,7 @@ function JobFlowModel({ hovering, pulse, feature }: ModelProps) {
     tex.score.needsUpdate = true
   }
 
-  useFrame((_, delta) => {
+  useModelFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
     t.current += dt
     const n = pulse()
@@ -1762,7 +1779,7 @@ function CodokuModel({ hovering, pulse, feature }: ModelProps) {
     m.visible = mat.opacity > 0.01
   }
 
-  useFrame((state, delta) => {
+  useModelFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
     const g = board.current
     if (!g) return
@@ -2334,7 +2351,7 @@ const boardTexOf = (delayed: boolean) =>
     g.lineWidth = 3
     g.stroke()
     g.fillStyle = CYAN
-    g.font = MONO(34)
+    g.font = JAK(34)
     g.textBaseline = 'middle'
     g.fillText('BERLIN HBF', 34, 50)
     if (delayed) {
@@ -2434,12 +2451,12 @@ const phoneTex = () =>
     g.fillStyle = 'rgba(8,16,31,.86)'
     g.fillRect(0, 0, 256, 64)
     g.fillStyle = MINT
-    g.font = MONO(16)
+    g.font = JAK(16)
     g.textAlign = 'left'
     g.textBaseline = 'middle'
     g.fillText('GPS · 06:42', 18, 30)
     g.fillStyle = 'rgba(231,234,245,.5)'
-    g.font = MONO(12)
+    g.font = JAK(12)
     g.fillText('8 MIN · PLATFORM 4', 18, 50)
 
     g.fillStyle = 'rgba(8,16,31,.9)'
@@ -2449,7 +2466,7 @@ const phoneTex = () =>
     g.font = JAK(21, 700)
     g.fillText('BERLIN HBF', 128, 468)
     g.fillStyle = MINT
-    g.font = MONO(13)
+    g.font = JAK(13)
     g.fillText('GEOFENCE ARMED', 128, 492)
   })
 
@@ -2465,7 +2482,7 @@ const wakeBadgeTex = () =>
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.fillText('WAKE UP!', 256, 96)
-    g.font = MONO(30)
+    g.font = JAK(30)
     g.fillText('90 M — HEAD TO PLATFORM', 256, 178)
   })
 
@@ -2552,9 +2569,11 @@ const chevronGeo = () => {
 /** one chevron sliding along the route (traffic-flow feel) */
 function FlowChevron({ curve, geo, offset }: { curve: THREE.CatmullRomCurve3; geo: THREE.BufferGeometry; offset: number }) {
   const ref = useRef<THREE.Mesh>(null)
-  useFrame((state) => {
+  const t = useRef(0)
+  useModelFrame((_, delta) => {
     if (!ref.current) return
-    const u = (state.clock.elapsedTime * 0.09 + offset) % 1
+    t.current += Math.min(delta, 0.05)
+    const u = (t.current * 0.09 + offset) % 1
     const v = curve.getPoint(u)
     const ahead = curve.getPoint(Math.min(u + 0.02, 1))
     ref.current.position.copy(v)
@@ -2635,7 +2654,7 @@ function NapTripModel({ hovering, pulse, feature }: ModelProps) {
     [tubeGeo, chevGeo, halo, boards, city, phoneScreen, wake, moon, star, heart, zv, phoneHalo],
   )
 
-  useFrame((_, delta) => {
+  useModelFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
     t.current += dt
     const n = pulse()
@@ -3096,19 +3115,12 @@ const smoothstep = (a: number, b: number, x: number) => {
   return k * k * (3 - 2 * k)
 }
 
-/* hero line-up: x offset and scale per object, inside `scrollStore.heroStage` */
-const HERO_POSE = {
-  wide: [
-    { x: 0.02, z: 0, s: 1 },
-    { x: 0.35, z: -0.2, s: 0.94 },
-    { x: -0.33, z: -0.2, s: 0.94 },
-  ],
-  narrow: [
-    { x: 0, z: 0.4, s: 1 },
-    { x: 0.32, z: -0.6, s: 0.56 },
-    { x: -0.35, z: -0.6, s: 0.66 },
-  ],
-}
+/* how wide and tall each object is in its own units, to fit it into its hero tile */
+const EXTENT = [
+  { w: 3.3, h: 3.5 },
+  { w: 4.5, h: 4.1 },
+  { w: 3.9, h: 3.4 },
+]
 
 const MODELS = [JobFlowModel, CodokuModel, NapTripModel]
 const pulseNow = () => scrollStore.modelPulse
@@ -3128,13 +3140,14 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
   const bob = useRef(0)
   const focusK = useRef(0)
   const wasHero = useRef<boolean | null>(null)
+  const lastPlays = useRef(0)
+  const lift = useRef([0, 0, 0])
   const w = useMemo(() => new THREE.Vector3(), [])
   const sphere = useMemo(() => new THREE.Sphere(new THREE.Vector3(), 1), [])
 
   /* rect stores die with the stage so no stale hit zones linger */
   useEffect(
     () => () => {
-      scrollStore.modelRect.ok = false
       scrollStore.slotRects.forEach((r) => (r.ok = false))
     },
     [],
@@ -3155,6 +3168,25 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
     /* hero ⇄ ring: cut to the new place (`appear` restarts at the same moment) */
     const stage = scrollStore.heroStage
     const hero = stage.active
+
+    /* something was played on an object: let it finish, even with motion off */
+    const plays = scrollStore.modelPulse + scrollStore.modelAction.n
+    playing = plays !== lastPlays.current ? 6 : Math.max(0, playing - dt)
+    lastPlays.current = plays
+
+    /* the DOM asked for a project: turn the ring the short way round */
+    if (car.turnTo >= 0) {
+      const base = -car.turnTo * STEP
+      car.turnTo = -1
+      car.spin = 0
+      gsap.to(car, {
+        angle: base - Math.round((base - car.angle) / TAU) * TAU,
+        duration: reduced() ? 0 : 1.05,
+        ease: 'power3.inOut',
+        overwrite: true,
+      })
+    }
+    if (car.dragging) gsap.killTweensOf(car)
     const cut = wasHero.current !== hero
     wasHero.current = hero
 
@@ -3240,22 +3272,27 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
       const slot = slots.current[i]
       if (!slot) continue
       if (hero) {
-        /* small, above the headline, and scrolling away with it like any other
-           part of the page: the DOM measures the free area, this fills it */
+        /* standing in its tile and scrolling away with it like any other part of
+           the page: the DOM lays the tiles out and measures them */
+        const tile = stage.tiles[i]
+        if (!tile) {
+          slot.visible = false
+          continue
+        }
         const perPx = (halfH * 2) / vh
-        const pose = (stage.w < 640 ? HERO_POSE.narrow : HERO_POSE.wide)[i]
-        const size = Math.min((stage.h * perPx) / 3.7, (stage.w * perPx) / (stage.w < 640 ? 6.4 : 11))
-        const x = (stage.x + stage.w * (0.5 + pose.x) - vw / 2) * perPx
-        const y = (vh / 2 - (stage.y + stage.h / 2 - scrollStore.scrollY)) * perPx
+        const up = (lift.current[i] = damp(lift.current[i], stage.hover === i ? 1 : 0, 8, dt))
+        const size = Math.min((tile.w * perPx) / EXTENT[i].w, (tile.h * perPx) / EXTENT[i].h)
+        const x = (tile.x + tile.w / 2 - vw / 2) * perPx
+        const y = (vh / 2 - (tile.y + tile.h / 2 - scrollStore.scrollY)) * perPx
         const float = reduce ? 0 : Math.sin(bob.current * 1.1 + i * 2.1) * 0.03
         slot.position.set(
           cam.position.x + x,
-          cam.position.y + y - g.position.y + float,
-          pose.z * size,
+          cam.position.y + y - g.position.y + float + up * size * 0.12,
+          0,
         )
-        slot.scale.setScalar(size * pose.s * (0.85 + 0.15 * appear.current))
-        slot.rotation.set(0, (reduce ? 0 : p.x * 0.12) - pose.x * 0.7, 0)
-        slot.visible = appear.current > 0.05 && stage.h > 130
+        slot.scale.setScalar(size * (1 + up * 0.06) * (0.85 + 0.15 * Math.min(1, appear.current)))
+        slot.rotation.set(0, (reduce ? 0 : p.x * 0.12) - (i - 1) * 0.12 + up * 0.18, 0)
+        slot.visible = appear.current > 0.05
         continue
       }
       if (cut) {
@@ -3349,15 +3386,6 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
       rect.r = Math.max(HIT_R[i] * slot.scale.x * pxPerUnit, 40)
       rect.ok = true
     }
-
-    /* featured object's rect gates on being properly fronted */
-    const dockFade = 1 - smoothstep(0.35, 0.75, bestAbs)
-    const fr = scrollStore.slotRects[featured]
-    const mRect = scrollStore.modelRect
-    mRect.x = fr.x
-    mRect.y = fr.y
-    mRect.r = fr.r
-    mRect.ok = fr.ok && (focusing ? true : dockFade > 0.55) && appear.current > 0.3
 
     if (over !== hover.current) {
       hover.current = over

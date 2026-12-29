@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import gsap from 'gsap'
 
 /**
  * Label disc that replaces the pointer over the 3D objects ("Drag", "Grab"),
@@ -12,12 +11,13 @@ import gsap from 'gsap'
  */
 export default function CustomCursor() {
   const discRef = useRef<HTMLDivElement>(null)
-  const [isFine, setIsFine] = useState(() => window.matchMedia('(pointer: fine)').matches)
+  const [isFine, setIsFine] = useState(false)
   const [label, setLabel] = useState('')
 
   useEffect(() => {
     const mq = window.matchMedia('(pointer: fine)')
-    const onChange = (e: MediaQueryListEvent) => setIsFine(e.matches)
+    const onChange = () => setIsFine(mq.matches)
+    onChange()
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
@@ -25,13 +25,9 @@ export default function CustomCursor() {
   useEffect(() => {
     const disc = discRef.current
     if (!isFine || !disc) return
-    gsap.set(disc, { xPercent: -50, yPercent: -50, x: -200, y: -200 })
-    const x = gsap.quickTo(disc, 'x', { duration: 0.12, ease: 'power3' })
-    const y = gsap.quickTo(disc, 'y', { duration: 0.12, ease: 'power3' })
 
     const onMove = (e: PointerEvent) => {
-      x(e.clientX)
-      y(e.clientY)
+      disc.style.translate = `${e.clientX}px ${e.clientY}px`
       /* mid-drag the pointer is captured elsewhere: keep the current label */
       if (e.buttons) return
       const target = (e.target as Element | null)?.closest?.('[data-cursor]')

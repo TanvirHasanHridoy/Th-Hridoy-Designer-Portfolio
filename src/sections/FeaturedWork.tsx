@@ -1,24 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import gsap from 'gsap'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Minus, Play, Plus, RotateCcw, X } from 'lucide-react'
-import MaskedLines from '../components/ui/MaskedLines'
-import { GithubMark } from '../components/ui/BrandIcons'
-import { PROJECTS, type Project, type ProjectId } from '../data/projects'
+import { ArrowLeft, ArrowRight, Minus, Play, Plus, RotateCcw, Square, X } from 'lucide-react'
+import ProjectLinks from '../components/ui/ProjectLinks'
+import { FEATURE_ACTIONS, PROJECTS, type Project } from '../data/projects'
+import { useCopy, useHref } from '../i18n'
 import { playCue } from '../audio/engine'
 import { useUI } from '../store/store'
 import { scrollStore } from '../store/scrollStore'
 import { scrollToSection } from '../hooks/useSmoothScroll'
-import { prefersReducedMotion } from '../utils/motion'
-
-const STEP = (Math.PI * 2) / PROJECTS.length
-const TAU = Math.PI * 2
-
-/** feature-row index → model action name (`scrollStore.modelAction`) */
-const FEATURE_ACTIONS: Record<ProjectId, string[]> = {
-  'job-flow': ['score', 'chips', 'doc', 'kanban', 'pdf'],
-  'sudoku-online': ['race', 'sabotage', 'daily', 'hint', 'coop'],
-  'naptrip': ['alarm', 'sprint', 'arrivals', 'pin', 'favourites'],
-}
+import { motionOff } from '../utils/motion'
 
 /**
  * Focus layout switch. Phones and portrait tablets use the bottom-sheet
@@ -33,9 +22,7 @@ const SHEET_LAYOUT_QUERY =
 const SHORT_STAGE_QUERY = '(max-height: 520px)'
 
 function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(() =>
-    typeof window === 'undefined' ? false : window.matchMedia(query).matches,
-  )
+  const [matches, setMatches] = useState(false)
   useEffect(() => {
     const mq = window.matchMedia(query)
     const sync = () => setMatches(mq.matches)
@@ -46,14 +33,16 @@ function useMediaQuery(query: string) {
   return matches
 }
 
-/** tween the turntable to bring project i to the front (shortest wrap-around) */
-const tweenAngleTo = (i: number) => {
-  const car = scrollStore.carousel
-  const base = -i * STEP
-  const target = base - Math.round((base - car.angle) / TAU) * TAU
-  car.spin = 0
-  car.interacted = true
-  gsap.to(car, { angle: target, duration: 1.05, ease: 'power3.inOut' })
+/** bring project i to the front (shortest way round); the canvas runs the tween */
+const turnTo = (i: number) => {
+  const { carouselActive, sceneReady, setFeaturedIndex } = useUI.getState()
+  scrollStore.carousel.interacted = true
+  /* the canvas normally reports which object fronts; without it, do it here */
+  if (sceneReady && carouselActive) scrollStore.carousel.turnTo = i
+  else {
+    scrollStore.carousel.angle = (-i * Math.PI * 2) / PROJECTS.length
+    setFeaturedIndex(i)
+  }
 }
 
 const zoomBy = (factor: number) => {
@@ -92,10 +81,13 @@ export default function FeaturedWork() {
   const focusOpen = useUI((s) => s.workFocusOpen)
   const modelHover = useUI((s) => s.modelHover)
   const sceneFailed = useUI((s) => s.sceneFailed)
+  const sceneReady = useUI((s) => s.sceneReady)
   const stageRef = useRef<HTMLDivElement>(null)
-  const stripRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const arenaRef = useRef<HTMLDivElement>(null)
+  const copy = useCopy()
+  const t = copy.work
+  const href = useHref()
   const wasFocusOpen = useRef(false)
   /* the Details button when it opened the panel, so focus can return to it */
   const openerRef = useRef<HTMLElement | null>(null)
@@ -104,15 +96,12 @@ export default function FeaturedWork() {
   const sheetLayout = useMediaQuery(SHEET_LAYOUT_QUERY)
   const shortStage = useMediaQuery(SHORT_STAGE_QUERY) && !sheetLayout
 
-  const idleProject = PROJECTS[featuredIndex] ?? PROJECTS[0]
   const focusedProject = focusIndex != null ? PROJECTS[focusIndex] ?? PROJECTS[0] : null
 
   /** ring tween to project `i`; while focused it also expands that object */
   const goTo = (i: number) => {
     if (i !== featuredIndex) playCue('switch')
-    tweenAngleTo(i)
-    /* the canvas normally reports which object fronts; without it, do it here */
-    if (sceneFailed) useUI.getState().setFeaturedIndex(i)
+    turnTo(i)
     if (useUI.getState().workFocusOpen) useUI.getState().openFocus(i)
     scrollStore.hotspot = null
     setHasInteracted(true)
@@ -190,7 +179,6 @@ export default function FeaturedWork() {
       lastX = e.clientX
       lastY = e.clientY
       if (mode === 'ring') {
-        gsap.killTweensOf(scrollStore.carousel, 'angle')
         const d = dx * 0.0062
         car.angle += d
         car.spin = d * 30 /* inertia feed (rad/s) */
@@ -241,7 +229,7 @@ export default function FeaturedWork() {
         if (!hitSlot(i)) continue
         setHasInteracted(true)
         playCue('open')
-        if (i !== ui.featuredIndex) tweenAngleTo(i)
+        if (i !== ui.featuredIndex) turnTo(i)
         ui.openFocus(i)
         return
       }
@@ -300,7 +288,7 @@ export default function FeaturedWork() {
           document.activeElement === document.body
         ) {
           panelRef.current
-            ?.querySelector<HTMLElement>('[aria-label="Close details"]')
+            ?.querySelector<HTMLElement>('[data-close]')
             ?.focus({ preventScroll: true })
         }
       }, 220)
@@ -386,45 +374,29 @@ export default function FeaturedWork() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusOpen, focusIndex, featuredIndex])
 
-  /* detail panel stamp-in — on open and on project swap while focused */
-  useEffect(() => {
-    const panel = panelRef.current
-    if (!panel) return
-    gsap.fromTo(
-      panel,
-      { x: -26, autoAlpha: 0 },
-      { x: 0, autoAlpha: 1, duration: 0.35, ease: 'expo.out' },
-    )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusIndex])
-
   return (
-    <section id="work" className="relative h-[175svh]">
-      <div
-        ref={stageRef}
-        className="page-x absolute inset-0 sticky top-0 flex h-[100svh] flex-col pb-6 pt-[14vh]"
-      >
+    <section id="work" className="work">
+      <div ref={stageRef} className="work-stage page-x">
         {/* header — compact so the object carousel keeps the stage */}
-        <div className={`flex flex-wrap items-end justify-between gap-4${focusOpen ? (sheetLayout || shortStage ? ' hidden' : ' max-md:hidden') : ''}`}>
-          <MaskedLines as="h2" lines={['Featured Work']} className="display-lg work-heading" />
-          <p className="hidden max-w-[30ch] pb-2 text-[0.95rem] leading-relaxed text-muted md:block">
-            {focusOpen
-              ? (sceneFailed ? 'Use the arrow keys to switch projects. Press Esc to close.' : 'Drag the object to turn it, or click it to replay its story. Press Esc to close.')
-              : 'Three projects I designed and built. Open one to see what it does.'}
+        <div
+          className={`flex flex-wrap items-end justify-between gap-x-8 gap-y-2${focusOpen ? (sheetLayout || shortStage ? ' hidden' : ' max-md:hidden') : ''}`}
+        >
+          <h2 className="display-lg max-w-[12ch]">{t.title}</h2>
+          <p className="hidden max-w-[38ch] pb-1 text-[0.95rem] leading-relaxed text-muted md:block">
+            {focusOpen ? (sceneFailed ? t.introOpenNoScene : t.introOpen) : t.intro}
           </p>
         </div>
 
         {/* ARENA — drag surface over the object ring */}
         <div
           ref={arenaRef}
-          data-cursor={!sceneFailed && modelHover ? 'Drag' : ''}
+          data-cursor={!sceneFailed && modelHover ? t.drag : ''}
           data-sfx="none"
-          className="relative flex-1 touch-pan-y select-none"
-          style={{ outline: 'none' }}
+          className="work-arena needs-js"
           role="group"
           tabIndex={0}
           aria-keyshortcuts="ArrowLeft ArrowRight Enter"
-          aria-label="Projects. Left and right arrow keys switch between them, Enter opens the details."
+          aria-label={t.arena}
           onKeyDown={onArenaKeyDown}
           onFocus={(e) =>
             setArenaKeyboard(
@@ -434,14 +406,24 @@ export default function FeaturedWork() {
           }
           onBlur={() => setArenaKeyboard(false)}
         >
+          {/* no 3D: a picture of the object stands in for it */}
+          {(sceneFailed || !sceneReady) && !(focusOpen && sheetLayout) && (
+            <img
+              key={featuredIndex}
+              src={`/objects/${PROJECTS[focusIndex ?? featuredIndex].slug}.webp`}
+              alt=""
+              width={720}
+              height={720}
+              loading="lazy"
+              draggable={false}
+              className={`work-poster${focusOpen ? ' is-open' : ''}`}
+            />
+          )}
           {/* keyboard focus: the arena itself has no outline, so mark the object */}
           <div
             hidden={sceneFailed}
-            className="pointer-events-none absolute left-1/2 top-1/2 size-[min(26vw,170px)] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-accent"
-            style={{
-              opacity: arenaKeyboard && !focusOpen ? 0.9 : 0,
-              transition: 'opacity .2s var(--e-out)',
-            }}
+            className="pointer-events-none absolute left-1/2 top-1/2 size-[min(26vw,170px)] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-accent-ink transition-opacity"
+            style={{ opacity: arenaKeyboard && !focusOpen ? 0.9 : 0 }}
             aria-hidden
           />
           {!focusOpen && (
@@ -449,14 +431,11 @@ export default function FeaturedWork() {
               <StepButton dir={-1} active={featuredIndex} onPick={goTo} />
               {!sceneFailed && (
                 <span
-                  className={`eyebrow pointer-events-none rounded-full bg-bg px-3 py-1 text-center ${arenaKeyboard ? '' : 'md:hidden'}`}
-                  style={{
-                    opacity: arenaKeyboard || !hasInteracted ? 1 : 0,
-                    transition: 'opacity .3s var(--e-out)',
-                  }}
+                  className={`small pointer-events-none rounded-full bg-bg px-3 py-1 text-center transition-opacity ${arenaKeyboard ? '' : 'md:hidden'}`}
+                  style={{ opacity: arenaKeyboard || !hasInteracted ? 1 : 0 }}
                   aria-hidden
                 >
-                  {arenaKeyboard ? 'Arrow keys to switch, Enter to open' : 'Drag to spin'}
+                  {arenaKeyboard ? t.keysHint : t.dragHint}
                 </span>
               )}
               <StepButton dir={1} active={featuredIndex} onPick={goTo} />
@@ -464,72 +443,57 @@ export default function FeaturedWork() {
           )}
         </div>
 
-        {/* BOTTOM STRIP — idle context card (fades away in focus mode) */}
-        <div
-          ref={stripRef}
-          inert={focusOpen}
-          className="mt-auto rounded-[22px] border border-line px-4 pb-3 pt-4 md:px-7 md:pb-4 md:pt-5"
-          style={{
-            background: 'color-mix(in srgb, var(--c-bg) 78%, transparent)',
-            backdropFilter: 'blur(14px)',
-            WebkitBackdropFilter: 'blur(14px)',
-            opacity: focusOpen ? 0 : 1,
-            transform: focusOpen ? 'translateY(16px) scale(0.985)' : 'none',
-            pointerEvents: focusOpen ? 'none' : 'auto',
-            transition:
-              'opacity .25s var(--e-out), transform .25s var(--e-out)',
-          }}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4 md:gap-5">
-            <div className="flex min-w-0 flex-1 basis-full items-start gap-4 md:basis-auto md:gap-6">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 sm:gap-3">
-                  <h3
-                    className="display-md"
-                    style={{ fontSize: 'clamp(1.2rem, 2.6vw, 2.4rem)' }}
-                  >
-                    {idleProject.title}
-                  </h3>
-                  <span className="eyebrow">{idleProject.year}</span>
-                </div>
-                <p className="eyebrow mt-1 truncate">{idleProject.tags.join(', ')}</p>
-                <p className="mt-2 max-w-[52ch] text-[0.88rem] leading-relaxed text-muted line-clamp-2 sm:text-[0.92rem]">
-                  {idleProject.description}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex min-h-[42px] w-full items-center gap-2.5 md:min-h-[46px] md:w-auto">
-              {/* the visible way into the details; tapping the 3D object does the same */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  playCue('open')
-                  setHasInteracted(true)
-                  openerRef.current = e.currentTarget
-                  openDetails(featuredIndex)
-                }}
-                aria-label={`Details about ${idleProject.title}`}
-                className="pill btn-solid !px-5 !py-3.5 !text-[0.9rem] max-sm:!px-4"
+        {/* CARD — the fronted project. All three are in the page (without
+            JavaScript they show as a list); the running page shows one. */}
+        <div inert={focusOpen} data-away={focusOpen ? '' : undefined} className="work-card">
+          <div className="grid">
+            {PROJECTS.map((project, i) => (
+              <article
+                key={project.id}
+                data-project={project.slug}
+                data-current={i === featuredIndex ? '' : undefined}
+                inert={i !== featuredIndex}
+                className="work-item"
               >
-                Details
-              </button>
-              <OpenProjectButton project={idleProject} />
-              {idleProject.demo && idleProject.href && (
-                <ProjectGithubButton
-                  label="GitHub"
-                  href={idleProject.href}
-                  title={idleProject.title}
-                />
-              )}
-            </div>
+                <div className="min-w-0 md:max-w-[56ch]">
+                  <h3 className="display-md">{project.title}</h3>
+                  <p className="mt-1.5 text-[0.92rem] leading-relaxed text-muted max-md:line-clamp-3">
+                    {copy.projects[project.id].description}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a href={href(`work/${project.slug}`)} className="pill btn-solid min-h-11">
+                    {t.readMore}
+                    <span className="sr-only">: {project.title}</span>
+                    <ArrowRight size={16} aria-hidden />
+                  </a>
+                  {/* the visible way into the features; tapping the object does the same */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      playCue('open')
+                      setHasInteracted(true)
+                      openerRef.current = e.currentTarget
+                      openDetails(i)
+                    }}
+                    className="pill btn-blank needs-js min-h-11"
+                  >
+                    {t.showFeatures}
+                    <span className="sr-only">: {project.title}</span>
+                  </button>
+                  <span className="contents max-md:hidden">
+                    <ProjectLinks project={project} className="btn-blank min-h-11" />
+                  </span>
+                </div>
+              </article>
+            ))}
           </div>
 
           {/* project names — bring that object to the front */}
           <div
-            className="-mx-2.5 mt-3 flex items-center"
+            className="needs-js -mx-1.5 mt-3 flex items-center"
             role="group"
-            aria-label="Choose a project"
+            aria-label={t.choose}
             onKeyDown={onTabsKeyDown}
           >
             <ProjectTabs active={featuredIndex} onPick={goTo} />
@@ -544,19 +508,14 @@ export default function FeaturedWork() {
             data-lenis-prevent=""
             tabIndex={0}
             role="region"
-            aria-label={`${focusedProject.title} — project details`}
-            className={`absolute z-20 overflow-y-auto overscroll-contain rounded-[22px] border border-line px-5 pb-4 pt-5 ${
+            aria-label={t.panel(focusedProject.title)}
+            className={`focus-panel ${
               sheetLayout
-                ? 'bottom-4 left-4 right-4 mx-auto max-h-[56svh] max-w-[640px] md:max-h-[52svh] md:pb-5'
+                ? 'bottom-4 left-4 right-4 mx-auto max-h-[56svh] max-w-[640px] md:max-h-[52svh]'
                 : shortStage
-                  ? 'bottom-4 right-auto top-[calc(19svh+1rem)] max-h-[calc(81svh-2rem)] w-[min(46vw,440px)] md:pb-5'
-                  : 'bottom-9 right-auto top-[29vh] max-h-[65svh] w-[min(36vw,440px)] md:pb-5'
+                  ? 'bottom-4 top-[calc(19svh+1rem)] max-h-[calc(81svh-2rem)] w-[min(46vw,440px)]'
+                  : 'bottom-9 top-[30vh] max-h-[64svh] w-[min(36vw,440px)]'
             }`}
-            style={{
-              background: 'color-mix(in srgb, var(--c-bg) 80%, transparent)',
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-            }}
           >
             <FocusPanel project={focusedProject} featuredIndex={featuredIndex} onGoTo={goTo} />
           </div>
@@ -577,25 +536,20 @@ export default function FeaturedWork() {
 
 /** project switcher — the three names, 24px+ tall hit areas (WCAG 2.5.8) */
 function ProjectTabs({ active, onPick }: { active: number; onPick: (i: number) => void }) {
+  const t = useCopy().work
   return (
     <>
       {PROJECTS.map((p, i) => (
         <button
           key={p.id}
           type="button"
+          data-project={p.slug}
           aria-current={i === active ? 'true' : undefined}
-          aria-label={`Show ${p.title}`}
+          aria-label={t.show(p.title)}
           onClick={() => onPick(i)}
-          className={`relative px-2.5 py-2 text-[0.9rem] font-semibold transition-colors ${
-            i === active ? 'text-fg' : 'text-muted hover:text-fg'
-          }`}
+          className="project-tab"
         >
           {p.title}
-          <span
-            className="absolute inset-x-2.5 bottom-0.5 h-[3px] rounded-full bg-accent transition-opacity"
-            style={{ opacity: i === active ? 1 : 0 }}
-            aria-hidden
-          />
         </button>
       ))}
     </>
@@ -603,22 +557,15 @@ function ProjectTabs({ active, onPick }: { active: number; onPick: (i: number) =
 }
 
 /** previous / next beside the ring, labelled with the project it leads to */
-function StepButton({
-  dir,
-  active,
-  onPick,
-}: {
-  dir: 1 | -1
-  active: number
-  onPick: (i: number) => void
-}) {
+function StepButton({ dir, active, onPick }: { dir: 1 | -1; active: number; onPick: (i: number) => void }) {
+  const t = useCopy().work
   const i = (active + dir + PROJECTS.length) % PROJECTS.length
   const Arrow = dir < 0 ? ArrowLeft : ArrowRight
   return (
     <button
       type="button"
       onClick={() => onPick(i)}
-      aria-label={`${dir < 0 ? 'Previous' : 'Next'} project: ${PROJECTS[i].title}`}
+      aria-label={(dir < 0 ? t.previous : t.next)(PROJECTS[i].title)}
       className={`pill btn-blank min-h-11 !gap-2 max-sm:!px-3.5 ${dir > 0 ? 'flex-row-reverse' : ''}`}
     >
       <Arrow size={17} aria-hidden />
@@ -629,69 +576,33 @@ function StepButton({
 
 /** zoom and reset for the expanded object */
 function ViewControls({ className = '' }: { className?: string }) {
+  const t = useCopy().work
   const button =
     'grid size-11 place-items-center rounded-full text-fg transition-colors hover:text-accent-ink'
   return (
     <div
       role="group"
-      aria-label="Object view"
+      aria-label={t.view}
       className={`absolute right-[max(1.25rem,calc((100%-85rem)/2))] z-10 flex rounded-full border border-line bg-bg ${className}`}
     >
-      <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.2)} className={button}>
+      <button type="button" aria-label={t.zoomOut} onClick={() => zoomBy(1 / 1.2)} className={button}>
         <Minus size={17} aria-hidden />
       </button>
-      <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1.2)} className={button}>
+      <button type="button" aria-label={t.zoomIn} onClick={() => zoomBy(1.2)} className={button}>
         <Plus size={17} aria-hidden />
       </button>
-      <button type="button" aria-label="Reset view" onClick={resetView} className={button}>
+      <button type="button" aria-label={t.reset} onClick={resetView} className={button}>
         <RotateCcw size={15} aria-hidden />
       </button>
     </div>
   )
 }
 
-function ProjectGithubButton({ label, href, title }: { label: string; href: string; title: string }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      aria-label={`${title} on ${label}`}
-      className="grid size-11 place-items-center rounded-full border border-line text-muted transition-colors duration-300 hover:border-accent hover:text-accent-ink"
-    >
-      <GithubMark />
-    </a>
-  )
-}
+/** how long one feature gets on the object, and in the tour */
+const FEATURE_MS = 3400
+const TOUR_STEP_MS = 4600
 
-/** Primary project action: the live site, or the source while there is no demo. */
-function OpenProjectButton({ project, solid = false }: { project: Project; solid?: boolean }) {
-  const className = `pill ${solid ? 'btn-solid' : 'btn-sweep'} !px-5 !py-3.5 !text-[0.9rem] max-sm:!px-4`
-
-  if (!project.demo) {
-    if (!project.href) return null
-    return (
-      <a
-        href={project.href}
-        target="_blank"
-        rel="noreferrer"
-        className={className}
-      >
-        View source
-        <GithubMark />
-      </a>
-    )
-  }
-
-  return (
-    <a href={project.demo} target="_blank" rel="noreferrer" className={className}>
-      Open project
-      <ArrowUpRight size={15} />
-    </a>
-  )
-}
-
-/** Focus mode — detail panel: side panel on desktop, bottom sheet on phones/portrait tablets */
+/** Focus mode — feature panel: beside the object on desktop, bottom sheet on phones */
 function FocusPanel({
   project,
   featuredIndex,
@@ -701,35 +612,56 @@ function FocusPanel({
   featuredIndex: number
   onGoTo: (i: number) => void
 }) {
+  const copy = useCopy()
+  const t = copy.work
+  const href = useHref()
+  const { description, features } = copy.projects[project.id]
   const sceneFailed = useUI((s) => s.sceneFailed)
   /* the feature being shown on the object right now */
   const [playing, setPlaying] = useState<number | null>(null)
-  const introTimer = useRef(0)
+  const [touring, setTouring] = useState(false)
+  const nextTimer = useRef(0)
   const endTimer = useRef(0)
+  const listRef = useRef<HTMLUListElement>(null)
+
+  const stop = () => {
+    window.clearTimeout(nextTimer.current)
+    window.clearTimeout(endTimer.current)
+    setTouring(false)
+    setPlaying(null)
+    scrollStore.hotspot = null
+  }
 
   /** play one feature on the 3D object and point at the part it happens on */
   const play = (i: number) => {
-    window.clearTimeout(introTimer.current)
+    window.clearTimeout(nextTimer.current)
     window.clearTimeout(endTimer.current)
     scrollStore.modelAction.n += 1
-    scrollStore.modelAction.name = FEATURE_ACTIONS[project.id]?.[i] ?? null
+    scrollStore.modelAction.name = FEATURE_ACTIONS[project.id][i] ?? null
     scrollStore.hotspot = i
     setPlaying(i)
     endTimer.current = window.setTimeout(() => {
       setPlaying(null)
       if (scrollStore.hotspot === i) scrollStore.hotspot = null
-    }, 3400)
+    }, FEATURE_MS)
+  }
+
+  /** every feature in turn, starting at `i` */
+  const tour = (i: number) => {
+    if (i >= features.length) {
+      stop()
+      return
+    }
+    setTouring(true)
+    play(i)
+    listRef.current?.children[i]?.scrollIntoView({ block: 'nearest' })
+    nextTimer.current = window.setTimeout(() => tour(i + 1), TOUR_STEP_MS)
   }
 
   /* opening a project shows its first feature, so the list explains itself */
   useEffect(() => {
-    setPlaying(null)
-    if (!prefersReducedMotion() && !sceneFailed) introTimer.current = window.setTimeout(() => play(0), 1000)
-    return () => {
-      window.clearTimeout(introTimer.current)
-      window.clearTimeout(endTimer.current)
-      scrollStore.hotspot = null
-    }
+    if (!motionOff() && !sceneFailed) nextTimer.current = window.setTimeout(() => play(0), 1000)
+    return stop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id, sceneFailed])
 
@@ -741,78 +673,65 @@ function FocusPanel({
   const onTabKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
     e.preventDefault()
-    onGoTo(
-      (featuredIndex + (e.key === 'ArrowRight' ? 1 : -1) + PROJECTS.length) %
-        PROJECTS.length,
-    )
+    onGoTo((featuredIndex + (e.key === 'ArrowRight' ? 1 : -1) + PROJECTS.length) % PROJECTS.length)
   }
 
   return (
     <div className="relative">
-      <div className="absolute -right-2 -top-2">
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close details"
-          className="grid size-11 place-items-center rounded-full text-muted transition-colors hover:text-fg"
-        >
-          <X size={20} aria-hidden />
-        </button>
+      <button
+        type="button"
+        data-close
+        onClick={close}
+        aria-label={t.closePanel}
+        className="icon-button absolute -right-2 -top-2"
+      >
+        <X size={20} aria-hidden />
+      </button>
+
+      <h3 className="display-md pe-12">{project.title}</h3>
+      <p className="mt-2 text-[0.92rem] leading-relaxed text-muted">{description}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <a href={href(`work/${project.slug}`)} className="pill btn-solid min-h-11">
+          {t.readMore}
+          <ArrowRight size={16} aria-hidden />
+        </a>
+        <ProjectLinks project={project} className="min-h-11" />
       </div>
 
-      <div>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pe-12">
-          <h3 className="display-md" style={{ fontSize: 'clamp(1.5rem, 2.6vw, 2.4rem)' }}>
-            {project.title}
-          </h3>
-          <span className="eyebrow">{project.year}</span>
-        </div>
-        <p className="mt-3 text-[0.92rem] leading-relaxed text-muted">
-          {project.description}
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          <OpenProjectButton project={project} solid />
-          {project.demo && project.href && (
-            <a
-              href={project.href}
-              target="_blank"
-              rel="noreferrer"
-              className="pill !px-5 !py-3.5 !text-[0.9rem] max-sm:!px-4"
-            >
-              View source
-              <GithubMark />
-            </a>
-          )}
-        </div>
-        {!project.href && (
-          <p className="mt-3 text-[0.875rem] leading-snug text-muted">
-            Private code. I’m happy to walk you through it.
-          </p>
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <h4 className="text-[0.95rem] font-semibold">{t.whatItDoes}</h4>
+        {!sceneFailed && (
+          <button type="button" onClick={() => (touring ? stop() : tour(0))} className="pill !px-4">
+            {touring ? <Square size={13} aria-hidden /> : <Play size={14} aria-hidden />}
+            {touring ? t.stopTour : t.tour}
+          </button>
         )}
-        {!project.demo && (
-          <p className="mt-3 text-[0.875rem] leading-snug text-muted">No live demo yet.</p>
-        )}
-
-        <h4 className="mt-5 text-[0.95rem] font-semibold">What it does</h4>
-        <p className="eyebrow mt-0.5" id="feature-hint">
-          {sceneFailed ? 'The main features' : 'Pick one to see it on the object.'}
-        </p>
-        <ul className="mt-1.5 space-y-1">
-          {project.features.map((f, i) => (
+      </div>
+      <p className="small mt-1" id="feature-hint">
+        {sceneFailed ? t.main : t.pick}
+      </p>
+      {sceneFailed ? (
+        <ul className="mt-2 list-disc space-y-1.5 ps-5 text-[0.9rem] leading-snug">
+          {features.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+      ) : (
+        <ul ref={listRef} className="mt-1.5 space-y-1">
+          {features.map((f, i) => (
             <li key={f}>
               <button
                 type="button"
                 onClick={() => {
                   playCue('run')
+                  setTouring(false)
                   play(i)
                 }}
                 onPointerEnter={(e) => {
                   if (e.pointerType !== 'touch') scrollStore.hotspot = i
                 }}
                 onPointerLeave={(e) => {
-                  if (e.pointerType !== 'touch' && scrollStore.hotspot === i) {
-                    scrollStore.hotspot = null
-                  }
+                  if (e.pointerType !== 'touch' && scrollStore.hotspot === i) scrollStore.hotspot = null
                 }}
                 onFocus={(e) => {
                   if (!e.currentTarget.matches(':focus-visible')) return
@@ -825,32 +744,25 @@ function FocusPanel({
                 data-sfx="locate"
                 aria-describedby="feature-hint"
                 data-playing={playing === i ? '' : undefined}
-                className="group -mx-2 flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors data-playing:bg-[color-mix(in_srgb,var(--c-accent)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--c-accent)_9%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--c-accent)_9%,transparent)]"
+                className="feature-row group"
               >
-                <span className="text-[0.9rem] leading-snug" style={{ color: 'var(--c-fg)' }}>
-                  {f}
-                </span>
-                {!sceneFailed && (
-                  <Play
-                    size={14}
-                    aria-hidden
-                    className="ml-auto mt-1 shrink-0 text-accent-ink opacity-60 transition-opacity group-hover:opacity-100 group-data-playing:fill-current group-data-playing:opacity-100"
-                  />
-                )}
+                <span>{f}</span>
+                <Play
+                  size={14}
+                  aria-hidden
+                  className="ml-auto mt-1 shrink-0 text-accent-ink opacity-60 transition-opacity group-hover:opacity-100 group-data-playing:fill-current group-data-playing:opacity-100"
+                />
               </button>
             </li>
           ))}
         </ul>
-
-        <h4 className="mt-5 text-[0.95rem] font-semibold">Built with</h4>
-        <p className="mt-1 text-[0.9rem] leading-relaxed text-muted">{project.tech.join(', ')}</p>
-      </div>
+      )}
 
       {/* project switcher inside focus mode (← / → keys too) */}
       <div
-        className="-mx-2.5 mt-4 flex items-center border-t border-line pt-2"
+        className="-mx-1.5 mt-4 flex items-center border-t border-line pt-3"
         role="group"
-        aria-label="Choose a project"
+        aria-label={t.choose}
         onKeyDown={onTabKey}
       >
         <ProjectTabs active={featuredIndex} onPick={onGoTo} />

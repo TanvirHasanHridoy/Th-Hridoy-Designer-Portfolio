@@ -1,131 +1,71 @@
+import { useCopy, useHref } from '../../i18n'
 import { useUI } from '../../store/store'
-import { NAV_ITEMS } from '../../data/navigation'
-import { navigateTo } from '../../hooks/useSmoothScroll'
-import SoundToggle from '../ui/SoundToggle'
+import { PROFILE } from '../../data/profile'
+import { LanguageLink, MotionToggle, ThemeToggle } from '../ui/Settings'
+import { useNavItems } from './nav'
 
 function Monogram() {
+  const copy = useCopy()
+  const href = useHref()
   return (
-      <a
-        href="#hero"
-        onClick={(e) => {
-          e.preventDefault()
-          navigateTo('#hero')
-        }}
-        className="pointer-events-auto flex items-center gap-3"
-      >
-        <span
-          className="grid size-10 place-items-center rounded-full bg-accent text-[13px] font-bold text-white no-select"
-          style={{ fontFamily: 'var(--font-display)' }}
-        >
-          TH
-        </span>
-        <span className="hidden flex-col leading-tight md:flex">
-          <span className="text-[0.95rem] font-semibold tracking-tight">S M Tanvir Hasan Hridoy</span>
-          <span className="eyebrow">Full-stack developer</span>
-        </span>
-      </a>
-  )
-}
-
-function TalkCTA() {
-  return (
-    <button
-      type="button"
-      onClick={() => navigateTo('#contact')}
-      className="pill pointer-events-auto btn-sweep"
-    >
-      Let&apos;s talk
-    </button>
+    <a href={href('home')} data-home className="pointer-events-auto flex items-center gap-3">
+      <span aria-hidden className="grid size-11 place-items-center rounded-full bg-accent font-display text-[0.9rem] font-bold text-white no-select">
+        TH
+      </span>
+      <span className="flex flex-col leading-tight max-lg:sr-only">
+        <span className="text-[0.95rem] font-semibold tracking-tight">{PROFILE.name}</span>
+        <span className="small">{copy.role}</span>
+      </span>
+    </a>
   )
 }
 
 function MenuButton() {
   const menuOpen = useUI((s) => s.menuOpen)
   const setMenuOpen = useUI((s) => s.setMenuOpen)
+  const t = useCopy().nav
 
   return (
     <button
       type="button"
       aria-expanded={menuOpen}
       aria-controls="site-menu"
+      aria-label={menuOpen ? t.closeMenu : t.openMenu}
       onClick={() => setMenuOpen(!menuOpen)}
-      className="pill pointer-events-auto btn-sweep"
+      className="pill btn-blank needs-js pointer-events-auto min-h-11"
     >
-      <span className="roll">
-        <span className="roll-stack">
-          <span>{menuOpen ? 'Close' : 'Menu'}</span>
-          <span aria-hidden>{menuOpen ? 'Close' : 'Menu'}</span>
-        </span>
-      </span>
-      <span
-        className="grid size-3.5 place-items-center text-[10px] leading-none transition-transform duration-500"
-        style={{ transitionTimingFunction: 'var(--e-io)', transform: menuOpen ? 'rotate(45deg)' : 'none' }}
-        aria-hidden
-      >
-        ✛
-      </span>
-      <span className="sr-only">{menuOpen ? 'Close menu' : 'Open menu'}</span>
+      {menuOpen ? t.close : t.menu}
     </button>
   )
 }
 
-/** section links, visible from 900px up */
-function DesktopNav() {
-  const current = useUI((s) => s.currentSection)
-
-  return (
-    <nav aria-label="Main" className="pointer-events-auto hidden items-center gap-1 min-[900px]:flex">
-      {NAV_ITEMS.map((item) => {
-        const active = current === item.target
-        return (
-          <a
-            key={item.target}
-            href={item.target}
-            aria-current={active ? 'true' : undefined}
-            onClick={(e) => {
-              e.preventDefault()
-              navigateTo(item.target)
-            }}
-            className="nav-link"
-          >
-            {item.label}
-          </a>
-        )
-      })}
-    </nav>
-  )
-}
-
 export default function Header() {
-  const soundOn = useUI((s) => s.soundOn)
-  const inLab = useUI((s) => s.currentSection === '#lab')
+  const t = useCopy().nav
+  const items = useNavItems()
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 page-x flex items-center justify-between py-4 sm:py-5 md:py-6">
+    <header className="site-header pointer-events-none fixed inset-x-0 top-0 z-40 page-x flex items-center justify-between py-3 md:py-5">
       {/* Glass strip: keeps the nav legible while copy/objects pass underneath.
           The mask fades the glass into the page instead of ending on a bar. */}
-      <div
-        aria-hidden
-        data-header-glass
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[calc(100%+1rem)]"
-        style={{
-          background:
-            'linear-gradient(to bottom, color-mix(in srgb, var(--c-bg) 94%, transparent) 0%, color-mix(in srgb, var(--c-bg) 78%, transparent) 78%, transparent 100%)',
-          backdropFilter: 'blur(20px) saturate(1.35)',
-          WebkitBackdropFilter: 'blur(20px) saturate(1.35)',
-          maskImage: 'linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%)',
-          WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%)',
-        }}
-      />
+      <div aria-hidden data-header-glass className="header-glass" />
       <Monogram />
-      <div className="flex items-center gap-1.5 sm:gap-2 md:gap-2.5">
-        {/* the switch lives in the Lab; once on, it must be reachable anywhere */}
-        {soundOn && !inLab && <SoundToggle />}
-        <DesktopNav />
-        <div className="flex items-center gap-1.5 sm:gap-2 min-[900px]:hidden">
-          <TalkCTA />
+      <div className="flex items-center gap-1 sm:gap-1.5">
+        {/* below 900px the menu card has these; without JavaScript they wrap here */}
+        <nav aria-label={t.label} className="desktop-nav pointer-events-auto items-center gap-0.5">
+          {items.map((item) => (
+            <a key={item.href} href={item.href} aria-current={item.current ? 'true' : undefined} className="nav-link">
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <LanguageLink />
+        <span className="hidden items-center gap-1 min-[900px]:flex">
+          <ThemeToggle />
+          <MotionToggle />
+        </span>
+        <span className="min-[900px]:hidden">
           <MenuButton />
-        </div>
+        </span>
       </div>
     </header>
   )

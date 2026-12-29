@@ -3,6 +3,7 @@ node_modules/
 
 # build output
 dist/
+dist-ssr/
 
 # local env files / secrets
 .env

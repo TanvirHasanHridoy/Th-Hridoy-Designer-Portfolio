@@ -3,23 +3,25 @@
 The portfolio of S M Tanvir Hasan Hridoy, full-stack developer in Chemnitz, Germany.
 Live at [www.devhridoy.site](https://www.devhridoy.site).
 
-The three featured projects are interactive 3D objects you can spin, open and
-replay. In the Lab you can pick up physics shapes and throw them.
+The three projects are live 3D objects you can turn, open and replay. Each has its
+own page, and there are a few short technical notes, a job-ad matcher and a Lab
+with shapes you can throw. Everything exists in English and German (`/de`).
 
 ## Built with
 
 - React 19, TypeScript, Vite and Tailwind CSS 4
-- Three.js with React Three Fiber, and Rapier for physics
-- GSAP and Lenis for scrolling and motion
+- Three.js with React Three Fiber, GSAP for the project ring, Rapier for the Lab
+- A small script that writes every page to HTML at build time
 
-The page still works without WebGL and respects reduced-motion settings.
+The text is readable before the 3D loads, without WebGL and without JavaScript.
+Motion can be switched off, and follows the device's reduced-motion setting.
 
 ## Run it
 
 ```bash
 npm install
 npm run dev      # local development server
-npm run build    # type-check and production build
+npm run build    # type-check, build and write the HTML pages
 npm run preview  # serve the production build
 ```
 
@@ -30,9 +32,14 @@ test messages somewhere else (see `.env.example`).
 
 | Path | What it holds |
 | --- | --- |
-| `src/data` | All copy: profile, projects, navigation |
-| `src/sections` | The page sections |
+| `src/routes.ts` | Every page and its address |
+| `src/i18n` | Short texts, English and German |
+| `src/content` | Project pages and notes, English and German |
+| `src/data` | Facts that are the same in both languages |
+| `src/pages`, `src/sections` | Pages, and the sections of the home page |
 | `src/canvas` | The 3D scenes |
-| `src/hooks` | Scrolling, section tracking, theme and sound |
+| `src/match`, `src/play` | Job-ad matcher, playable Sudoku |
+| `src/media` | Drop project videos and the Android app here |
+| `scripts/prerender.mjs` | Writes the HTML pages and the sitemap |
 
 `HANDBOOK.md` has the detailed design and implementation notes.
