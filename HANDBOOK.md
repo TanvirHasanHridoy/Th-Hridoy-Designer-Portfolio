@@ -640,3 +640,8 @@ models with a transparent background. Redo them if a model changes.
 
 **Analytics.** Vercel Web Analytics, without cookies, loaded in `main.tsx` on the live
 domain only. Described in the privacy notice.
+
+**The 3D code must never load with the page.** `manualChunks` in `vite.config.ts` puts
+Vite's shared helpers in the `react` chunk. Without that rule they land in `three` or
+`rapier`, and every page, the Impressum included, preloads 3 MB. `scripts/prerender.mjs`
+stops the build if it happens again.
