@@ -1195,3 +1195,42 @@ html:not(.js) .work-item:last-child {
     transform: translateY(16px) scale(0.98);
   }
 }
+
+/* ── Contact: topic menu ───────────────────────────────────── */
+.topic-field {
+  position: relative;
+  display: block;
+  color: #0a0a0e;
+}
+.topic-field .field {
+  appearance: none;
+  padding-inline: 2.6rem 3rem;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.topic-field .field[data-empty] {
+  color: #5f6276;
+}
+.topic-field option {
+  background: #fff;
+  color: #0a0a0e;
+}
+.topic-field > svg,
+.topic-dot {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.topic-field > svg {
+  right: 1rem;
+}
+.topic-dot {
+  left: 1rem;
+  z-index: 1;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1.5px solid #0a0a0e;
+  border-radius: 9999px;
+  transition: background 0.2s var(--e-out);
+}

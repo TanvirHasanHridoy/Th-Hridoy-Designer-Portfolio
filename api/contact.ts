@@ -1,5 +1,6 @@
 import { checkBotId } from 'botid/server'
 import { htmlOf, subjectOf, textOf, type Message } from './_email.js'
+import { isTopic } from './_topics.js'
 
 /**
  * The gate in front of the inbox. Vercel BotID turns bots away without showing
@@ -28,7 +29,7 @@ function read(body: unknown): Message | null {
   const message = typeof b.message === 'string' ? b.message.trim() : ''
   if (!name || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) return null
   if (message.length < 10 || message.length > 5000) return null
-  return { name, email, message, lang: b.lang === 'de' ? 'de' : 'en' }
+  return { name, email, topic: isTopic(b.topic) ? b.topic : 'other', message, lang: b.lang === 'de' ? 'de' : 'en' }
 }
 
 function tooMany(ip: string): boolean {
@@ -51,7 +52,11 @@ async function isBot(): Promise<boolean> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (await isBot()) return answer(403, { error: 'blocked' })
+  /* the logs say what happened, never who wrote or what */
+  if (await isBot()) {
+    console.log('contact: blocked')
+    return answer(403, { error: 'blocked' })
+  }
 
   const body: unknown = await request.json().catch(() => null)
   /* the field nobody can see was filled in: let the bot think it worked */
@@ -64,7 +69,10 @@ export async function POST(request: Request): Promise<Response> {
 
   const key = process.env.RESEND_API_KEY
   const to = process.env.CONTACT_TO
-  if (!key || !to) return answer(200, { sent: false })
+  if (!key || !to) {
+    console.log('contact: passed on to Formspree')
+    return answer(200, { sent: false })
+  }
 
   const sentAt = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Berlin',
@@ -87,5 +95,6 @@ export async function POST(request: Request): Promise<Response> {
     console.error('Resend did not accept the message', res?.status)
     return answer(200, { sent: false })
   }
+  console.log('contact: sent')
   return answer(200, { sent: true })
 }

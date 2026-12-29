@@ -119,12 +119,12 @@ function PrivacyEn() {
         <p>
           The contact form first checks for spam. Once you start filling it in, Vercel BotID looks at technical
           details of your browser and connection to tell people from programs. When you send, your name, email address,
-          message and IP address go to our server at Vercel, which limits how many messages one address can send. The
+          topic, message and IP address go to our server at Vercel, which limits how many messages one address can send. The
           IP address is kept only in memory for this. The legal basis is our legitimate interest in an inbox without spam
           (Art. 6(1)(f) GDPR).
         </p>
         <p>
-          Your name, email address and message are then delivered by email through Formspree or Resend, two services in
+          Your name, email address, topic and message are then delivered by email through Formspree or Resend, two services in
           the USA. They are used only to answer you, and deleted when they are no longer needed for that.
           The legal basis is Art. 6(1)(b) GDPR if your message is about a job or a contract, and otherwise Art. 6(1)(f) GDPR.
           More in the privacy policies of <Out href="https://formspree.io/legal/privacy-policy/">Formspree</Out> and{' '}
@@ -196,12 +196,12 @@ function PrivacyDe() {
         <p>
           Das Kontaktformular prüft zuerst auf Spam. Sobald Sie anfangen, es auszufüllen, wertet Vercel BotID technische
           Angaben zu Browser und Verbindung aus, um Menschen von Programmen zu unterscheiden. Beim Absenden gehen Name,
-          E-Mail-Adresse, Nachricht und IP-Adresse an unseren Server bei Vercel, der die Zahl der Nachrichten pro Adresse
+          E-Mail-Adresse, Thema, Nachricht und IP-Adresse an unseren Server bei Vercel, der die Zahl der Nachrichten pro Adresse
           begrenzt. Die IP-Adresse bleibt dafür nur im Arbeitsspeicher. Rechtsgrundlage ist unser berechtigtes Interesse an
           einem Postfach ohne Spam (Art. 6 Abs. 1 lit. f DSGVO).
         </p>
         <p>
-          Name, E-Mail-Adresse und Nachricht werden dann über Formspree oder Resend, zwei Dienste in den USA, per E-Mail
+          Name, E-Mail-Adresse, Thema und Nachricht werden dann über Formspree oder Resend, zwei Dienste in den USA, per E-Mail
           zugestellt. Sie werden nur zur Beantwortung verwendet und
           gelöscht, sobald sie dafür nicht mehr gebraucht werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, wenn es um
           eine Stelle oder einen Vertrag geht, sonst Art. 6 Abs. 1 lit. f DSGVO. Mehr dazu in den

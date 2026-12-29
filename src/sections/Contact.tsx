@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react'
-import { ArrowUpRight, Check, LoaderCircle, Send, TriangleAlert } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, LoaderCircle, Send, TriangleAlert } from 'lucide-react'
 import { LinkedinMark } from '../components/ui/BrandIcons'
 import { CONTACT_ENDPOINT, PROFILE } from '../data/profile'
 import { useCopy, useHref, useLang } from '../i18n'
+import { TOPIC_KEYS, TOPICS } from '../../api/_topics'
 import { prepareGuard, sendMessage, type MessageForm, type SendProblem } from '../utils/sendMessage'
 
-const EMPTY: MessageForm = { name: '', email: '', message: '' }
+const EMPTY: MessageForm = { name: '', email: '', topic: '', message: '' }
 
 /** live clock — Chemnitz runs on Europe/Berlin; appears once the page is running */
 function LocalTime() {
@@ -45,7 +46,7 @@ export default function Contact() {
   const again = useRef(false)
 
   const setField =
-    (key: keyof MessageForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    (key: keyof MessageForm) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
       setForm((f) => ({ ...f, [key]: e.target.value }))
       if (problem) setStatus('idle')
     }
@@ -93,7 +94,7 @@ export default function Contact() {
               type="button"
               onClick={() => {
                 again.current = true
-                setForm((f) => ({ ...f, message: '' }))
+                setForm((f) => ({ ...f, topic: '', message: '' }))
                 setStatus('idle')
               }}
               className="pill btn-ghost !px-5 !py-3.5"
@@ -151,6 +152,35 @@ export default function Contact() {
               />
             </label>
           </div>
+          <label className="grid gap-2 text-[0.95rem] font-semibold">
+            {t.topic}
+            {/* the dot is the colour the email will have */}
+            <span className="topic-field">
+              <span
+                aria-hidden
+                className="topic-dot"
+                style={form.topic ? { background: TOPICS[form.topic].color } : undefined}
+              />
+              <select
+                name="topic"
+                required
+                value={form.topic}
+                onChange={setField('topic')}
+                className="field"
+                data-empty={form.topic ? undefined : ''}
+              >
+                <option value="" disabled>
+                  {t.topicPlaceholder}
+                </option>
+                {TOPIC_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {TOPICS[key][lang]}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={20} aria-hidden />
+            </span>
+          </label>
           <label className="grid gap-2 text-[0.95rem] font-semibold">
             {t.message}
             <textarea

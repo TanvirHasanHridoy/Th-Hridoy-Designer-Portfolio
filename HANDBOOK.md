@@ -654,6 +654,8 @@ memory, so approximate). Then:
   `api/_email.ts`. Without an own domain at Resend, `CONTACT_TO` must be the address of the
   Resend account. `CONTACT_FROM` is optional and needs a domain verified there.
 - without them, or if Resend refuses, the browser hands the message to Formspree.
+The topic menu and the email colours share one list, `api/_topics.ts`: add or recolour a
+topic there and both follow.
 If the check can't be reached within 8 seconds (an ad blocker, say), Formspree gets the
 message too. The Formspree address is public, so spam sent straight to it is only stopped by
 Formspree's own filter; once Resend works, switch that form off at Formspree.

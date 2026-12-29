@@ -1,9 +1,11 @@
 import { CONTACT_ENDPOINT, CONTACT_GATE } from '../data/profile'
+import { TOPICS, type Topic } from '../../api/_topics'
 import type { Lang } from '../routes'
 
 export interface MessageForm {
   name: string
   email: string
+  topic: Topic | ''
   message: string
 }
 export type SendProblem = 'blocked' | 'invalid' | 'links' | 'limit' | 'error'
@@ -29,7 +31,8 @@ export function prepareGuard(): Promise<void> {
 
 /** Sends the message; resolves to null when it went through, else to the reason. */
 export async function sendMessage(form: MessageForm, trap: string, lang: Lang): Promise<SendProblem | null> {
-  const data = { name: form.name.trim(), email: form.email.trim(), message: form.message.trim() }
+  const topic = form.topic || 'other'
+  const data = { topic, name: form.name.trim(), email: form.email.trim(), message: form.message.trim() }
   const post = (url: string, body: object, signal?: AbortSignal) =>
     fetch(url, {
       signal,
@@ -60,11 +63,12 @@ export async function sendMessage(form: MessageForm, trap: string, lang: Lang): 
   /* checked, but not sent from our side (or the check is down): Formspree delivers it */
   if (trap || !CONTACT_ENDPOINT) return trap ? null : 'error'
   const res = await post(CONTACT_ENDPOINT, {
+    topic: TOPICS[topic].en,
     name: data.name,
     email: data.email,
     message: data.message,
     page: lang === 'de' ? 'German version' : 'English version',
-    _subject: `New message from ${data.name}`,
+    _subject: `${TOPICS[topic].en}: ${data.name}`,
   }).catch(() => null)
   return res?.ok ? null : 'error'
 }
