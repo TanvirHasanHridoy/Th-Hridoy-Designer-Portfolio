@@ -1,8 +1,11 @@
-import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react'
-import { ArrowUpRight, Send } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react'
+import { ArrowUpRight, Check, LoaderCircle, Send, TriangleAlert } from 'lucide-react'
 import { LinkedinMark } from '../components/ui/BrandIcons'
 import { CONTACT_ENDPOINT, PROFILE } from '../data/profile'
 import { useCopy, useHref, useLang } from '../i18n'
+import { prepareGuard, sendMessage, type MessageForm, type SendProblem } from '../utils/sendMessage'
+
+const EMPTY: MessageForm = { name: '', email: '', message: '' }
 
 /** live clock — Chemnitz runs on Europe/Berlin; appears once the page is running */
 function LocalTime() {
@@ -31,47 +34,37 @@ export default function Contact() {
   const href = useHref()
   const lang = useLang()
 
-  /* posts to CONTACT_ENDPOINT (Formspree); LinkedIn is the fallback if a
-     submission fails. Without JavaScript the form posts there directly. */
-  const [form, setForm] = useState({ name: '', email: '', message: '' })
+  /* checked by api/contact.ts first (see utils/sendMessage.ts); LinkedIn is the
+     fallback. Without JavaScript the form posts to Formspree directly. */
+  const [form, setForm] = useState<MessageForm>(EMPTY)
   const [trap, setTrap] = useState('')
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
-  const inboxReady = CONTACT_ENDPOINT.length > 0
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | SendProblem>('idle')
+  const problem = status !== 'idle' && status !== 'sending' && status !== 'sent' ? status : null
+  const sentRef = useRef<HTMLHeadingElement>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const again = useRef(false)
 
   const setField =
-    (key: keyof typeof form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    (key: keyof MessageForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setForm((f) => ({ ...f, [key]: e.target.value }))
-      if (status !== 'idle' && status !== 'sending') setStatus('idle')
+      if (problem) setStatus('idle')
     }
 
   const onFormSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!inboxReady || status === 'sending') return
-    /* honeypot — silently accept without forwarding obvious bots */
-    if (trap) {
-      setStatus('sent')
-      return
-    }
+    if (status === 'sending') return
     setStatus('sending')
-    try {
-      const res = await fetch(CONTACT_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          email: form.email.trim(),
-          message: form.message.trim(),
-          _subject: `Portfolio inquiry — ${form.name.trim() || 'someone from the site'}`,
-          source: `portfolio (${lang})`,
-        }),
-      })
-      if (!res.ok) throw new Error(`Contact endpoint returned ${res.status}`)
-      setForm({ name: '', email: '', message: '' })
-      setStatus('sent')
-    } catch {
-      setStatus('error')
-    }
+    setStatus((await sendMessage(form, trap, lang)) ?? 'sent')
   }
+
+  /* the confirmation replaces the form: move there, and back for another one */
+  useEffect(() => {
+    if (status === 'sent') sentRef.current?.focus()
+    else if (again.current) {
+      again.current = false
+      nameRef.current?.focus()
+    }
+  }, [status])
 
   return (
     <section id="contact" className="on-cobalt page-x relative z-10 pb-[8vh] pt-[12vh]">
@@ -85,11 +78,37 @@ export default function Contact() {
           </div>
         </div>
 
+        {status === 'sent' && (
+          <div className="message-sent no-print md:col-span-7">
+            <span className="message-sent-mark" aria-hidden>
+              <Check size={34} strokeWidth={3} />
+            </span>
+            <h3 ref={sentRef} tabIndex={-1} className="display-lg outline-none">
+              {t.sentTitle}
+            </h3>
+            <p className="max-w-[44ch] text-[1.05rem] leading-relaxed">
+              {t.sentText(form.name.trim())} <strong className="break-words">{form.email.trim()}</strong>.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                again.current = true
+                setForm((f) => ({ ...f, message: '' }))
+                setStatus('idle')
+              }}
+              className="pill btn-ghost !px-5 !py-3.5"
+            >
+              {t.sentAgain}
+            </button>
+          </div>
+        )}
         <form
+          hidden={status === 'sent'}
           onSubmit={onFormSubmit}
+          onFocus={() => void prepareGuard()}
           action={CONTACT_ENDPOINT}
           method="POST"
-          className="no-print grid content-start gap-4 md:col-span-7"
+          className="no-print content-start gap-4 not-[[hidden]]:grid md:col-span-7"
         >
           {/* honeypot: visually hidden, never tabbable */}
           <label aria-hidden="true" className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden">
@@ -106,8 +125,10 @@ export default function Contact() {
             <label className="grid gap-2 text-[0.95rem] font-semibold">
               {t.name}
               <input
+                ref={nameRef}
                 name="name"
                 required
+                maxLength={100}
                 value={form.name}
                 onChange={setField('name')}
                 autoComplete="name"
@@ -121,6 +142,7 @@ export default function Contact() {
                 name="email"
                 type="email"
                 required
+                maxLength={200}
                 value={form.email}
                 onChange={setField('email')}
                 autoComplete="email"
@@ -134,6 +156,8 @@ export default function Contact() {
             <textarea
               name="message"
               required
+              minLength={10}
+              maxLength={5000}
               rows={5}
               value={form.message}
               onChange={setField('message')}
@@ -141,24 +165,31 @@ export default function Contact() {
               className="field resize-none"
             />
           </label>
+          {problem && (
+            <p role="alert" className="flex items-start gap-3 rounded-[14px] bg-white p-4 text-[0.95rem] font-semibold text-black">
+              <TriangleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />
+              {t.problems[problem]}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="submit"
-              disabled={!inboxReady || status === 'sending'}
-              className="pill btn-white !px-6 !py-4 !text-[0.95rem] disabled:opacity-60"
+              aria-disabled={status === 'sending'}
+              className="pill btn-white !px-6 !py-4 !text-[0.95rem]"
             >
               {status === 'sending' ? t.sending : t.send}
-              <Send size={16} aria-hidden />
+              {status === 'sending' ? (
+                <LoaderCircle size={16} className="animate-spin" aria-hidden />
+              ) : (
+                <Send size={16} aria-hidden />
+              )}
             </button>
-            {(!inboxReady || status === 'error') && (
+            {(problem === 'error' || problem === 'blocked' || problem === 'limit') && (
               <a href={PROFILE.links.linkedin} target="_blank" rel="noreferrer" className="pill btn-ghost !px-5 !py-4">
                 {t.linkedin}
                 <LinkedinMark aria-hidden />
               </a>
             )}
-            <span className="text-[0.95rem]" role="status">
-              {inboxReady ? t.status[status] : t.status.offline}
-            </span>
           </div>
           <p className="text-[0.9rem]">
             {t.privacy}{' '}

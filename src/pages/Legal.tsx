@@ -117,11 +117,19 @@ function PrivacyEn() {
         </p>
         <h2>When you write a message</h2>
         <p>
-          The contact form sends your name, email address and message to Formspree, a form service in the USA, which
-          passes them on by email. They are used only to answer you, and deleted when they are no longer needed for that.
+          The contact form first checks for spam. Once you start filling it in, Vercel BotID looks at technical
+          details of your browser and connection to tell people from programs. When you send, your name, email address,
+          message and IP address go to our server at Vercel, which limits how many messages one address can send. The
+          IP address is kept only in memory for this. The legal basis is our legitimate interest in an inbox without spam
+          (Art. 6(1)(f) GDPR).
+        </p>
+        <p>
+          Your name, email address and message are then delivered by email through Formspree or Resend, two services in
+          the USA. They are used only to answer you, and deleted when they are no longer needed for that.
           The legal basis is Art. 6(1)(b) GDPR if your message is about a job or a contract, and otherwise Art. 6(1)(f) GDPR.
-          More in <Out href="https://formspree.io/legal/privacy-policy/">Formspree’s privacy policy</Out>. If you prefer not
-          to use Formspree, write an email instead.
+          More in the privacy policies of <Out href="https://formspree.io/legal/privacy-policy/">Formspree</Out> and{' '}
+          <Out href="https://resend.com/legal/privacy-policy">Resend</Out>. If you prefer not to use them, write an email
+          instead.
         </p>
         <h2>What is stored on your device</h2>
         <p>
@@ -138,7 +146,7 @@ function PrivacyEn() {
         </p>
         <h2>Data in the USA</h2>
         <p>
-          Vercel and Formspree process data in the USA. How they protect data from the EU is described in the policies
+          Vercel, Formspree and Resend process data in the USA. How they protect data from the EU is described in the policies
           linked above.
         </p>
         <h2>Your rights</h2>
@@ -186,12 +194,20 @@ function PrivacyDe() {
         </p>
         <h2>Wenn Sie eine Nachricht schreiben</h2>
         <p>
-          Das Kontaktformular sendet Ihren Namen, Ihre E-Mail-Adresse und Ihre Nachricht an Formspree, einen
-          Formulardienst in den USA, der sie per E-Mail weiterleitet. Sie werden nur zur Beantwortung verwendet und
+          Das Kontaktformular prüft zuerst auf Spam. Sobald Sie anfangen, es auszufüllen, wertet Vercel BotID technische
+          Angaben zu Browser und Verbindung aus, um Menschen von Programmen zu unterscheiden. Beim Absenden gehen Name,
+          E-Mail-Adresse, Nachricht und IP-Adresse an unseren Server bei Vercel, der die Zahl der Nachrichten pro Adresse
+          begrenzt. Die IP-Adresse bleibt dafür nur im Arbeitsspeicher. Rechtsgrundlage ist unser berechtigtes Interesse an
+          einem Postfach ohne Spam (Art. 6 Abs. 1 lit. f DSGVO).
+        </p>
+        <p>
+          Name, E-Mail-Adresse und Nachricht werden dann über Formspree oder Resend, zwei Dienste in den USA, per E-Mail
+          zugestellt. Sie werden nur zur Beantwortung verwendet und
           gelöscht, sobald sie dafür nicht mehr gebraucht werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, wenn es um
-          eine Stelle oder einen Vertrag geht, sonst Art. 6 Abs. 1 lit. f DSGVO. Mehr dazu in der{' '}
-          <Out href="https://formspree.io/legal/privacy-policy/">Datenschutzerklärung von Formspree</Out> (Englisch). Wenn
-          Sie Formspree nicht nutzen möchten, schreiben Sie stattdessen eine E-Mail.
+          eine Stelle oder einen Vertrag geht, sonst Art. 6 Abs. 1 lit. f DSGVO. Mehr dazu in den
+          Datenschutzerklärungen von <Out href="https://formspree.io/legal/privacy-policy/">Formspree</Out> und{' '}
+          <Out href="https://resend.com/legal/privacy-policy">Resend</Out> (Englisch). Wenn Sie diese Dienste nicht nutzen
+          möchten, schreiben Sie stattdessen eine E-Mail.
         </p>
         <h2>Was auf Ihrem Gerät gespeichert wird</h2>
         <p>
@@ -211,7 +227,7 @@ function PrivacyDe() {
         </p>
         <h2>Daten in den USA</h2>
         <p>
-          Vercel und Formspree verarbeiten Daten in den USA. Wie sie Daten aus der EU schützen, steht in den oben
+          Vercel, Formspree und Resend verarbeiten Daten in den USA. Wie sie Daten aus der EU schützen, steht in den oben
           verlinkten Erklärungen.
         </p>
         <h2>Ihre Rechte</h2>

@@ -49,7 +49,7 @@ export function WorkCarousel() {
     scrollStore.heroStage.active = hero
 
     const shown = active || hero
-    appear.current = damp(appear.current, shown ? 1 : 0, 3.2, dt)
+    appear.current = damp(appear.current, shown ? 1 : 0, shown ? 5.5 : 3.2, dt)
     const shouldMount = shown || appear.current > 0.02
     /* the objects are up: the pictures standing in for them can go */
     if (shown && appear.current > 0.6) useUI.getState().setSceneReady(true)

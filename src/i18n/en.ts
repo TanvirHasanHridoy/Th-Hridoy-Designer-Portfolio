@@ -58,7 +58,7 @@ export const en = {
 
   work: {
     title: 'Three projects, up close',
-    intro: 'Turn the objects, open one and play its features. Each project has its own page with the thinking behind it.',
+    intro: 'Keep scrolling and each project comes to the front in turn. Open one to play its features, or read how I built it.',
     introOpen: 'Drag the object to turn it, or click it to replay its story. Press Esc to close.',
     introOpenNoScene: 'Use the arrow keys to switch projects. Press Esc to close.',
     arena: 'Projects. Left and right arrow keys switch between them, Enter shows the features.',
@@ -194,14 +194,17 @@ export const en = {
     send: 'Send message',
     sending: 'Sending…',
     linkedin: 'Message on LinkedIn',
-    status: {
-      idle: 'Goes straight to my inbox.',
-      sending: 'Sending your message…',
-      sent: 'Message received. Thank you for writing.',
-      error: 'That didn’t send. Please message me on LinkedIn instead.',
-      offline: 'The form is offline. Please message me on LinkedIn.',
+    sentTitle: 'Message sent',
+    sentText: (name: string) => `Thank you, ${name}. Your message is on its way to my inbox. I’ll reply to`,
+    sentAgain: 'Write another message',
+    problems: {
+      invalid: 'Please check your email address and write at least 10 characters.',
+      links: 'Your message has too many links. Please keep it to three.',
+      limit: 'You have already sent a few messages. Please try again in an hour, or write to me on LinkedIn.',
+      blocked: 'The spam check stopped this message. Please reload the page and try again, or write to me on LinkedIn.',
+      error: 'Your message was not sent. Your text is still here, so you can try again, or write to me on LinkedIn.',
     },
-    privacy: 'Your message is sent through Formspree. Details are in the',
+    privacy: 'An invisible check keeps spam out. How your message is handled is described in the',
     privacyLink: 'privacy notice',
     cta: 'Looking for a developer?',
     ctaButton: 'Contact me',

@@ -645,3 +645,22 @@ domain only. Described in the privacy notice.
 Vite's shared helpers in the `react` chunk. Without that rule they land in `three` or
 `rapier`, and every page, the Impressum included, preloads 3 MB. `scripts/prerender.mjs`
 stops the build if it happens again.
+
+**Contact form.** `src/utils/sendMessage.ts` posts to `api/contact.ts` (a Vercel function).
+It runs the invisible Vercel BotID check (free "basic" level), a hidden trap field, and
+limits: 10 to 5,000 characters, three links, three messages an hour per IP address (in
+memory, so approximate). Then:
+- with `RESEND_API_KEY` and `CONTACT_TO` set in Vercel, it sends the designed email from
+  `api/_email.ts`. Without an own domain at Resend, `CONTACT_TO` must be the address of the
+  Resend account. `CONTACT_FROM` is optional and needs a domain verified there.
+- without them, or if Resend refuses, the browser hands the message to Formspree.
+If the check can't be reached within 8 seconds (an ad blocker, say), Formspree gets the
+message too. The Formspree address is public, so spam sent straight to it is only stopped by
+Formspree's own filter; once Resend works, switch that form off at Formspree.
+BotID only works on Vercel. Locally the request ends in a 404 and falls through.
+
+**Scrolling through the projects.** The work section stays pinned for one stretch per project
+(`--stretch` in `index.css`), and `src/utils/workStops.ts` maps the page position to the
+project in front. Choosing a project any other way moves the page to its stretch, so the two
+never disagree. A fast wheel or trackpad flick stops at each project once per visit; touch
+screens use CSS scroll snapping for the same.

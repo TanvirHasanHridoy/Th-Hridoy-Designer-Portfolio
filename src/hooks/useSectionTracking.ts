@@ -33,7 +33,7 @@ export function useSectionTracking(): void {
          scroll, so they get a tighter range than the section itself: in once the
          heading has cleared them, out before the next section arrives */
       const work = document.querySelector('#work')?.getBoundingClientRect()
-      ui.setCarouselActive(!!work && work.top <= vh * 0.08 && work.bottom >= vh * 0.75)
+      ui.setCarouselActive(!!work && work.top <= vh * 0.16 && work.bottom >= vh * 0.75)
     }
     const queue = () => {
       queued ||= requestAnimationFrame(measure)

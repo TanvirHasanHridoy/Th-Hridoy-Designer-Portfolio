@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, Minus, Play, Plus, RotateCcw, Square, X } from 'lucide-react'
 import ProjectLinks from '../components/ui/ProjectLinks'
 import { FEATURE_ACTIONS, PROJECTS, type Project } from '../data/projects'
@@ -6,8 +6,9 @@ import { useCopy, useHref } from '../i18n'
 import { playCue } from '../audio/engine'
 import { useUI } from '../store/store'
 import { scrollStore } from '../store/scrollStore'
-import { scrollToSection } from '../hooks/useSmoothScroll'
+import { jumpTo } from '../hooks/useSmoothScroll'
 import { motionOff } from '../utils/motion'
+import { projectAt, workStops } from '../utils/workStops'
 
 /**
  * Focus layout switch. Phones and portrait tablets use the bottom-sheet
@@ -33,6 +34,21 @@ function useMediaQuery(query: string) {
   return matches
 }
 
+/* The page position decides which project is in front. `project` is the one it
+   last stood for; `dragged` while the ring is turning by hand. */
+const walk = { project: 0, dragged: false }
+
+/** Move the page to project i's stretch, so scrolling on continues from there.
+    The section is pinned meanwhile: nothing on screen moves. */
+const syncPage = (i: number, always = false) => {
+  walk.project = i
+  const work = workStops()
+  if (!work) return
+  const y = window.scrollY
+  const pinned = y >= work.stops[0] - 1 && y <= work.stops[PROJECTS.length - 1] + work.span
+  if ((pinned && projectAt(y, work) !== i) || (always && !pinned)) jumpTo(work.stops[i] + 1)
+}
+
 /** bring project i to the front (shortest way round); the canvas runs the tween */
 const turnTo = (i: number) => {
   const { carouselActive, sceneReady, setFeaturedIndex } = useUI.getState()
@@ -43,6 +59,13 @@ const turnTo = (i: number) => {
     scrollStore.carousel.angle = (-i * Math.PI * 2) / PROJECTS.length
     setFeaturedIndex(i)
   }
+}
+
+/** the visitor chose project i: turn to it and take the page along */
+const choose = (i: number) => {
+  walk.dragged = false
+  syncPage(i)
+  turnTo(i)
 }
 
 const zoomBy = (factor: number) => {
@@ -101,11 +124,46 @@ export default function FeaturedWork() {
   /** ring tween to project `i`; while focused it also expands that object */
   const goTo = (i: number) => {
     if (i !== featuredIndex) playCue('switch')
-    turnTo(i)
+    choose(i)
     if (useUI.getState().workFocusOpen) useUI.getState().openFocus(i)
     scrollStore.hotspot = null
     setHasInteracted(true)
   }
+
+  /* scrolling walks through the projects; dragging the ring moves the page along */
+  useEffect(() => {
+    /* no idle drift: the ring turns when the page or the visitor turns it */
+    scrollStore.carousel.interacted = true
+    walk.project = 0
+    walk.dragged = false
+    let queued = 0
+    const follow = () => {
+      queued = 0
+      const work = workStops()
+      if (!work) return
+      const i = projectAt(window.scrollY, work)
+      if (i === walk.project) return
+      walk.project = i
+      walk.dragged = false
+      turnTo(i)
+      if (useUI.getState().workFocusOpen) useUI.getState().openFocus(i)
+    }
+    const queue = () => {
+      queued ||= requestAnimationFrame(follow)
+    }
+    follow()
+    window.addEventListener('scroll', queue, { passive: true })
+    window.addEventListener('resize', queue, { passive: true })
+    const unsub = useUI.subscribe((s, before) => {
+      if (walk.dragged && s.featuredIndex !== before.featuredIndex) syncPage(s.featuredIndex)
+    })
+    return () => {
+      cancelAnimationFrame(queued)
+      window.removeEventListener('scroll', queue)
+      window.removeEventListener('resize', queue)
+      unsub()
+    }
+  }, [])
 
   /* interaction layer — pointer capture + drag feeds + tap hit-tests */
   useEffect(() => {
@@ -156,7 +214,7 @@ export default function FeaturedWork() {
       }
       car.dragging = true
       if (mode === 'ring') {
-        car.interacted = true
+        walk.dragged = true
         setHasInteracted(true)
       }
       try {
@@ -229,7 +287,7 @@ export default function FeaturedWork() {
         if (!hitSlot(i)) continue
         setHasInteracted(true)
         playCue('open')
-        if (i !== ui.featuredIndex) turnTo(i)
+        if (i !== ui.featuredIndex) choose(i)
         ui.openFocus(i)
         return
       }
@@ -315,7 +373,7 @@ export default function FeaturedWork() {
       unsub()
       s.openFocus(i)
     })
-    scrollToSection('#work', true)
+    syncPage(i, true)
   }
 
   /* keyboard on the carousel surface: ←/→ browse, Enter/Space expand */
@@ -376,6 +434,10 @@ export default function FeaturedWork() {
 
   return (
     <section id="work" className="work">
+      {/* where a swipe comes to rest on touch screens, one per project */}
+      {PROJECTS.map((p, i) => (
+        <span key={p.id} aria-hidden className="work-stop" style={{ '--i': i } as CSSProperties} />
+      ))}
       <div ref={stageRef} className="work-stage page-x">
         {/* header — compact so the object carousel keeps the stage */}
         <div

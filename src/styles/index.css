@@ -477,8 +477,26 @@ button.pill:hover {
 
 /* ── Work stage ────────────────────────────────────────────── */
 .work {
+  /* one stretch of scrolling per project while the stage holds still */
+  --stretch: 75svh;
   position: relative;
-  height: 160svh;
+  height: calc(100svh + 3 * var(--stretch));
+}
+.work-stop {
+  position: absolute;
+  top: calc(var(--i) * var(--stretch));
+  left: 0;
+  width: 1px;
+  height: 100svh;
+  pointer-events: none;
+  scroll-margin-top: -5rem; /* cancels the page's scroll padding */
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+@media (pointer: coarse) {
+  html:not([data-motion-off]):has(.work-stop) {
+    scroll-snap-type: y proximity;
+  }
 }
 .work-stage {
   position: sticky;
@@ -757,6 +775,9 @@ html:not(.js) .work,
 html:not(.js) .work-stage {
   position: static;
   height: auto;
+}
+html:not(.js) .work-stop {
+  display: none;
 }
 html:not(.js) .work-card {
   margin-top: 1.5rem;
@@ -1128,5 +1149,41 @@ html:not(.js) .work-item:last-child {
     content: ' (' attr(href) ')';
     font-weight: 400;
     word-break: break-all;
+  }
+}
+
+/* ── Contact: the message went through ─────────────────────── */
+.message-sent {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1.25rem;
+  min-height: 24rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border-radius: 22px;
+  background: #fff;
+  color: #0a0a0e;
+  animation: message-sent 0.5s var(--e-out);
+}
+.message-sent-mark {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 9999px;
+  background: var(--c-accent);
+  color: #fff;
+}
+.message-sent .btn-ghost {
+  border-color: currentColor !important;
+  color: inherit;
+}
+.message-sent .btn-ghost:hover {
+  background: #eceefb;
+}
+@keyframes message-sent {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
   }
 }

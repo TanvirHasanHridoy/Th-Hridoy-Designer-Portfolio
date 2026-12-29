@@ -44,7 +44,7 @@ export const de: Copy = {
 
   work: {
     title: 'Drei Projekte aus der Nähe',
-    intro: 'Drehen Sie die Objekte, öffnen Sie eines und spielen Sie seine Funktionen ab. Zu jedem Projekt gibt es eine eigene Seite mit den Überlegungen dahinter.',
+    intro: 'Beim Weiterscrollen kommt ein Projekt nach dem anderen nach vorn. Öffnen Sie eines, um seine Funktionen abzuspielen, oder lesen Sie, wie es gebaut ist.',
     introOpen: 'Ziehen dreht das Objekt, ein Klick spielt seine Geschichte noch einmal ab. Esc schließt.',
     introOpenNoScene: 'Mit den Pfeiltasten wechseln Sie das Projekt. Esc schließt.',
     arena: 'Projekte. Mit den Pfeiltasten links und rechts wechseln, Enter zeigt die Funktionen.',
@@ -180,14 +180,17 @@ export const de: Copy = {
     send: 'Nachricht senden',
     sending: 'Wird gesendet…',
     linkedin: 'Über LinkedIn schreiben',
-    status: {
-      idle: 'Kommt direkt in meinem Postfach an.',
-      sending: 'Ihre Nachricht wird gesendet…',
-      sent: 'Nachricht angekommen. Danke fürs Schreiben.',
-      error: 'Das hat nicht geklappt. Bitte schreiben Sie mir über LinkedIn.',
-      offline: 'Das Formular ist nicht verfügbar. Bitte schreiben Sie mir über LinkedIn.',
+    sentTitle: 'Nachricht gesendet',
+    sentText: (name) => `Danke, ${name}. Ihre Nachricht ist auf dem Weg in mein Postfach. Ich antworte an`,
+    sentAgain: 'Noch eine Nachricht schreiben',
+    problems: {
+      invalid: 'Bitte prüfen Sie Ihre E-Mail-Adresse und schreiben Sie mindestens 10 Zeichen.',
+      links: 'Ihre Nachricht enthält zu viele Links. Höchstens drei sind möglich.',
+      limit: 'Sie haben schon mehrere Nachrichten geschickt. Bitte versuchen Sie es in einer Stunde wieder oder schreiben Sie mir über LinkedIn.',
+      blocked: 'Die Spam-Prüfung hat diese Nachricht aufgehalten. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal oder schreiben Sie mir über LinkedIn.',
+      error: 'Ihre Nachricht wurde nicht gesendet. Ihr Text ist noch da: Versuchen Sie es noch einmal oder schreiben Sie mir über LinkedIn.',
     },
-    privacy: 'Ihre Nachricht wird über Formspree verschickt. Mehr dazu in der',
+    privacy: 'Eine unsichtbare Prüfung hält Spam ab. Was mit Ihrer Nachricht geschieht, steht in der',
     privacyLink: 'Datenschutzerklärung',
     cta: 'Sie suchen Verstärkung in der Entwicklung?',
     ctaButton: 'Kontakt',

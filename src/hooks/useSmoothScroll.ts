@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from 'react'
 import type Lenis from 'lenis'
 import { motionOff, onMotionChange } from '../utils/motion'
+import { createBrake } from '../utils/workStops'
 import { scrollStore, initPointerTracking, tickStores } from '../store/scrollStore'
 
 /** Module-level Lenis handle: null until it has loaded, or while motion is off. */
@@ -14,6 +15,12 @@ export function scrollToSection(target: string, immediate = false): void {
     return
   }
   lenisRef.current.scrollTo(el, { duration: 1.2, easing: (t: number) => 1 - Math.pow(1 - t, 4) })
+}
+
+/** Move the page at once, without a glide. */
+export function jumpTo(y: number): void {
+  if (lenisRef.current) lenisRef.current.scrollTo(y, { immediate: true, force: true })
+  else window.scrollTo({ top: y, behavior: 'instant' })
 }
 
 /** In-page navigation: glide to a section and keep the address shareable. */
@@ -42,9 +49,12 @@ export function useSmoothScroll(smooth = true): void {
     let alive = true
     let raf = 0
     const removePointer = initPointerTracking()
+    const brake = createBrake()
+    /* touch screens scroll natively and use the snap points in index.css */
+    const wheel = window.matchMedia('(pointer: fine)')
 
     const syncLenis = async () => {
-      if (!smooth || motionOff()) {
+      if (!smooth || motionOff() || !wheel.matches) {
         lenisRef.current?.destroy()
         lenisRef.current = null
         return
@@ -52,7 +62,16 @@ export function useSmoothScroll(smooth = true): void {
       if (lenisRef.current) return
       const { default: Lenis } = await import('lenis')
       if (!alive || motionOff() || lenisRef.current) return
-      lenisRef.current = new Lenis({ lerp: 0.09, smoothWheel: true, syncTouch: false })
+      const lenis = new Lenis({
+        lerp: 0.09,
+        smoothWheel: true,
+        syncTouch: false,
+        virtualScroll: (data) => {
+          if (data.event.type === 'wheel' && !data.event.ctrlKey) data.deltaY = brake(data.deltaY, lenis.targetScroll)
+          return true
+        },
+      })
+      lenisRef.current = lenis
     }
     void syncLenis()
     const stopMotion = onMotionChange(() => void syncLenis())
