@@ -191,6 +191,7 @@ export const en = {
     message: 'Message',
     messagePlaceholder: 'Your message',
     topic: 'What is it about?',
+    noScript: 'The contact form needs JavaScript. Without it, please write to me on',
     topicPlaceholder: 'Choose a topic',
     trap: 'Website',
     send: 'Send message',

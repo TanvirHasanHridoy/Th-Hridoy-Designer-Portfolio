@@ -6,9 +6,8 @@ import { isTopic } from './_topics.js'
  * The gate in front of the inbox. Vercel BotID turns bots away without showing
  * anybody a puzzle; after that come limits on length, links and frequency.
  *
- * With RESEND_API_KEY and CONTACT_TO set in Vercel the message is sent from here
- * as a designed email. Without them the answer is `sent: false`, and the form
- * hands the checked message to Formspree itself.
+ * It is then sent as a designed email through Resend, which needs RESEND_API_KEY
+ * and CONTACT_TO set in Vercel. Without them nobody can write.
  */
 const MAX_PER_HOUR = 3
 const HOUR = 60 * 60 * 1000
@@ -70,8 +69,8 @@ export async function POST(request: Request): Promise<Response> {
   const key = process.env.RESEND_API_KEY
   const to = process.env.CONTACT_TO
   if (!key || !to) {
-    console.log('contact: passed on to Formspree')
-    return answer(200, { sent: false })
+    console.error('contact: RESEND_API_KEY or CONTACT_TO is missing')
+    return answer(502, { error: 'error' })
   }
 
   const sentAt = new Intl.DateTimeFormat('en-GB', {
@@ -93,7 +92,7 @@ export async function POST(request: Request): Promise<Response> {
   }).catch(() => null)
   if (!res?.ok) {
     console.error('Resend did not accept the message', res?.status)
-    return answer(200, { sent: false })
+    return answer(502, { error: 'error' })
   }
   console.log('contact: sent')
   return answer(200, { sent: true })

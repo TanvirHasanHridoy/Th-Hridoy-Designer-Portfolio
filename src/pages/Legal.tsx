@@ -124,11 +124,10 @@ function PrivacyEn() {
           (Art. 6(1)(f) GDPR).
         </p>
         <p>
-          Your name, email address, topic and message are then delivered by email through Formspree or Resend, two services in
+          Your name, email address, topic and message are then delivered by email through Resend, a service in
           the USA. They are used only to answer you, and deleted when they are no longer needed for that.
           The legal basis is Art. 6(1)(b) GDPR if your message is about a job or a contract, and otherwise Art. 6(1)(f) GDPR.
-          More in the privacy policies of <Out href="https://formspree.io/legal/privacy-policy/">Formspree</Out> and{' '}
-          <Out href="https://resend.com/legal/privacy-policy">Resend</Out>. If you prefer not to use them, write an email
+          More in the <Out href="https://resend.com/legal/privacy-policy">privacy policy of Resend</Out>. If you prefer not to use it, write an email
           instead.
         </p>
         <h2>What is stored on your device</h2>
@@ -146,7 +145,7 @@ function PrivacyEn() {
         </p>
         <h2>Data in the USA</h2>
         <p>
-          Vercel, Formspree and Resend process data in the USA. How they protect data from the EU is described in the policies
+          Vercel and Resend process data in the USA. How they protect data from the EU is described in the policies
           linked above.
         </p>
         <h2>Your rights</h2>
@@ -201,12 +200,11 @@ function PrivacyDe() {
           einem Postfach ohne Spam (Art. 6 Abs. 1 lit. f DSGVO).
         </p>
         <p>
-          Name, E-Mail-Adresse, Thema und Nachricht werden dann über Formspree oder Resend, zwei Dienste in den USA, per E-Mail
+          Name, E-Mail-Adresse, Thema und Nachricht werden dann über Resend, einen Dienst in den USA, per E-Mail
           zugestellt. Sie werden nur zur Beantwortung verwendet und
           gelöscht, sobald sie dafür nicht mehr gebraucht werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, wenn es um
-          eine Stelle oder einen Vertrag geht, sonst Art. 6 Abs. 1 lit. f DSGVO. Mehr dazu in den
-          Datenschutzerklärungen von <Out href="https://formspree.io/legal/privacy-policy/">Formspree</Out> und{' '}
-          <Out href="https://resend.com/legal/privacy-policy">Resend</Out> (Englisch). Wenn Sie diese Dienste nicht nutzen
+          eine Stelle oder einen Vertrag geht, sonst Art. 6 Abs. 1 lit. f DSGVO. Mehr dazu in der{' '}
+          <Out href="https://resend.com/legal/privacy-policy">Datenschutzerklärung von Resend</Out> (Englisch). Wenn Sie diesen Dienst nicht nutzen
           möchten, schreiben Sie stattdessen eine E-Mail.
         </p>
         <h2>Was auf Ihrem Gerät gespeichert wird</h2>
@@ -227,7 +225,7 @@ function PrivacyDe() {
         </p>
         <h2>Daten in den USA</h2>
         <p>
-          Vercel, Formspree und Resend verarbeiten Daten in den USA. Wie sie Daten aus der EU schützen, steht in den oben
+          Vercel und Resend verarbeiten Daten in den USA. Wie sie Daten aus der EU schützen, steht in den oben
           verlinkten Erklärungen.
         </p>
         <h2>Ihre Rechte</h2>

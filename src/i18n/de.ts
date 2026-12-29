@@ -177,6 +177,7 @@ export const de: Copy = {
     message: 'Nachricht',
     messagePlaceholder: 'Ihre Nachricht',
     topic: 'Worum geht es?',
+    noScript: 'Das Kontaktformular braucht JavaScript. Schreiben Sie mir sonst bitte über',
     topicPlaceholder: 'Thema auswählen',
     trap: 'Website',
     send: 'Nachricht senden',

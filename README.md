@@ -25,8 +25,8 @@ npm run build    # type-check, build and write the HTML pages
 npm run preview  # serve the production build
 ```
 
-The contact form posts to Formspree. Set `VITE_CONTACT_ENDPOINT` to send local
-test messages somewhere else (see `.env.example`).
+The contact form goes through a spam check in `api/contact.ts`, which only runs on
+Vercel, so it can't send from a local copy (see `.env.example`).
 
 ## Where things are
 

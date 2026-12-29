@@ -1234,3 +1234,16 @@ html:not(.js) .work-item:last-child {
   border-radius: 9999px;
   transition: background 0.2s var(--e-out);
 }
+
+/* without JavaScript the form can't be checked for spam, so it isn't offered */
+.contact-no-js {
+  display: none;
+}
+@media (scripting: none) {
+  .contact-form {
+    display: none !important;
+  }
+  .contact-no-js {
+    display: block;
+  }
+}

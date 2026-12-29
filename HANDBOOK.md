@@ -252,7 +252,7 @@ src/components/cursor/CustomCursor.tsx, src/canvas/HeroArtifact.tsx, src/canvas/
 src/canvas/ProjectModels.tsx, src/sections/FeaturedWork.tsx, src/components/layout/PortalOverlay.tsx, src/components/layout/MenuOverlay.tsx, src/App.tsx, src/styles/index.css, HANDBOOK.md.
 
 ### G. Still queued (user-supplied)
-- Nothing. The portrait slot was removed on purpose (no photo or CV on the site), and the footer form posts to Formspree by default (`CONTACT_ENDPOINT` in `src/data/profile.ts`; `VITE_CONTACT_ENDPOINT` overrides it). JobFlow's repo is private: don't link it. JobFlow uses DeepSeek, Gemini, OpenRouter and GWDG's SAIA. Later sections that say otherwise are history.
+- Nothing. The portrait slot was removed on purpose (no photo or CV on the site), and the contact form sends through `api/contact.ts` (section 13). JobFlow's repo is private: don't link it. JobFlow uses DeepSeek, Gemini, OpenRouter and GWDG's SAIA. Later sections that say otherwise are history.
 
 ### H. Content and navigation rework (2026-12-29, wins over older sections)
 - Page order is hero, work, about, lab, contact. `SECTIONS` in `useSectionTracking.ts` maps each anchor to its camera framing.
@@ -649,17 +649,16 @@ stops the build if it happens again.
 **Contact form.** `src/utils/sendMessage.ts` posts to `api/contact.ts` (a Vercel function).
 It runs the invisible Vercel BotID check (free "basic" level), a hidden trap field, and
 limits: 10 to 5,000 characters, three links, three messages an hour per IP address (in
-memory, so approximate). Then:
-- with `RESEND_API_KEY` and `CONTACT_TO` set in Vercel, it sends the designed email from
-  `api/_email.ts`. Without an own domain at Resend, `CONTACT_TO` must be the address of the
-  Resend account. `CONTACT_FROM` is optional and needs a domain verified there.
-- without them, or if Resend refuses, the browser hands the message to Formspree.
+memory, so approximate). With `RESEND_API_KEY` and `CONTACT_TO` set in Vercel, it then sends the designed email from
+`api/_email.ts` through Resend. Without an own domain there, `CONTACT_TO` must be the address
+of the Resend account. `CONTACT_FROM` is optional and needs a domain verified there. The
+variables are set for production only, so on a preview the form answers with an error, and a
+changed key needs a new deployment. There is no second way out: if Resend refuses or the
+check can't be reached within 15 seconds (an ad blocker, say), the visitor sees an error and
+a LinkedIn link. Formspree was dropped because its public address let spam past the check.
 The topic menu and the email colours share one list, `api/_topics.ts`: add or recolour a
 topic there and both follow.
-If the check can't be reached within 8 seconds (an ad blocker, say), Formspree gets the
-message too. The Formspree address is public, so spam sent straight to it is only stopped by
-Formspree's own filter; once Resend works, switch that form off at Formspree.
-BotID only works on Vercel. Locally the request ends in a 404 and falls through.
+BotID only works on Vercel. Locally the request ends in a 404 and an error.
 
 **Scrolling through the projects.** The work section stays pinned for one stretch per project
 (`--stretch` in `index.css`), and `src/utils/workStops.ts` maps the page position to the

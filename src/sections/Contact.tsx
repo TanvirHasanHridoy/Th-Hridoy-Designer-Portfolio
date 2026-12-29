@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react'
 import { ArrowUpRight, Check, ChevronDown, LoaderCircle, Send, TriangleAlert } from 'lucide-react'
 import { LinkedinMark } from '../components/ui/BrandIcons'
-import { CONTACT_ENDPOINT, PROFILE } from '../data/profile'
+import { PROFILE } from '../data/profile'
 import { useCopy, useHref, useLang } from '../i18n'
 import { TOPIC_KEYS, TOPICS } from '../../api/_topics'
 import { prepareGuard, sendMessage, type MessageForm, type SendProblem } from '../utils/sendMessage'
@@ -36,7 +36,7 @@ export default function Contact() {
   const lang = useLang()
 
   /* checked by api/contact.ts first (see utils/sendMessage.ts); LinkedIn is the
-     fallback. Without JavaScript the form posts to Formspree directly. */
+     fallback, also without JavaScript, when `.contact-form` is hidden. */
   const [form, setForm] = useState<MessageForm>(EMPTY)
   const [trap, setTrap] = useState('')
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | SendProblem>('idle')
@@ -103,13 +103,20 @@ export default function Contact() {
             </button>
           </div>
         )}
+        <p className="contact-no-js no-print text-[1.05rem] md:col-span-7">
+          {t.noScript}{' '}
+          <a href={PROFILE.links.linkedin} className="underline underline-offset-4">
+            LinkedIn
+          </a>
+          .
+        </p>
         <form
           hidden={status === 'sent'}
           onSubmit={onFormSubmit}
           onFocus={() => void prepareGuard()}
-          action={CONTACT_ENDPOINT}
-          method="POST"
-          className="no-print content-start gap-4 not-[[hidden]]:grid md:col-span-7"
+          /* does nothing if sent before the page is running, instead of putting the text in the address */
+          method="dialog"
+          className="contact-form no-print content-start gap-4 not-[[hidden]]:grid md:col-span-7"
         >
           {/* honeypot: visually hidden, never tabbable */}
           <label aria-hidden="true" className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden">
