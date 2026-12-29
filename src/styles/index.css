@@ -1155,6 +1155,7 @@ html:not(.js) .work-item:last-child {
 /* ── Contact: the message went through ─────────────────────── */
 .message-sent {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   justify-items: start;
   gap: 1.25rem;
@@ -1164,6 +1165,13 @@ html:not(.js) .work-item:last-child {
   background: #fff;
   color: #0a0a0e;
   animation: message-sent 0.5s var(--e-out);
+}
+.message-sent > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.message-sent strong {
+  overflow-wrap: anywhere;
 }
 .message-sent-mark {
   display: grid;
