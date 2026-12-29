@@ -34,7 +34,7 @@ export const de: Copy = {
   hero: {
     headline: ['Ich entwickle Web-Apps', 'vom Server bis zur Oberfläche,', 'auch in 3D.'],
     intro:
-      'Drei meiner Projekte: ein Helfer für Bewerbungen, eine Sudoku-Seite für mehrere Spieler und ein Reisewecker fürs Handy. Ich suche eine Werkstudentenstelle oder den Berufseinstieg.',
+      'Drei meiner Projekte: ein Helfer für Bewerbungen, ein Sudoku zum gemeinsamen Spielen und ein Reisewecker fürs Handy. Ich suche eine Werkstudentenstelle oder den Berufseinstieg.',
     objects: 'Meine Projekte',
     seeWork: 'Projekte ansehen',
     contact: 'Kontakt',
@@ -95,7 +95,7 @@ export const de: Copy = {
       kind: 'Sudoku zu mehreren',
       tags: ['Echtzeit', 'WebSockets', 'WebRTC', 'Rangliste'],
       description:
-        'Sudoku für mehrere Spieler im Browser: gegeneinander antreten, gemeinsam ein Gitter lösen oder das Tagesrätsel spielen. Allein geht es auch offline.',
+        'Sudoku mit anderen im Browser: gegeneinander antreten, gemeinsam ein Gitter lösen oder das Tagesrätsel spielen. Allein geht es auch offline.',
       features: [
         'Wettrennen auf demselben Rätsel, mit Ranglistenspielen und einer Wertung, die steigt oder fällt',
         'Wer schnell löst, lädt Fähigkeiten auf: etwa Tinte auf das Gitter des Gegners spritzen oder seine Tasten vertauschen',
@@ -123,7 +123,7 @@ export const de: Copy = {
     title: ['Full-Stack-Entwicklung', 'aus Chemnitz.'],
     bio: [
       'Ich baue vollständige Produkte mit React und Node.js: Schnittstellen und Live-Verbindungen auf dem Server, Oberflächen fürs Web und Expo-Apps fürs Handy.',
-      'Zuletzt waren das eine App, die Lebensläufe an Stellenanzeigen anpasst, eine Sudoku-Seite für mehrere Spieler mit Sprachchat und ein Wecker, der vor der Haltestelle klingelt. Mir machen Aufgaben Spaß wie Spieler zusammenbringen, Geräte synchron halten, offline speichern und PDFs erzeugen.',
+      'Zuletzt waren das eine App, die Lebensläufe an Stellenanzeigen anpasst, ein Sudoku zum gemeinsamen Spielen mit Sprachchat und ein Wecker, der vor der Haltestelle klingelt. Mir machen Aufgaben Spaß wie passende Gegner finden, Geräte synchron halten, offline speichern und PDFs erzeugen.',
     ],
     open: 'Offen für Angebote',
     openText: 'Werkstudentenstellen und Berufseinstieg in Deutschland:',

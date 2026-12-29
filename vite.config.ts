@@ -17,10 +17,12 @@ export default defineConfig(({ isSsrBuild }) => ({
         ? {}
         : {
             manualChunks(id: string) {
+              /* shared helpers must not end up in a big chunk, or every page loads it */
+              if (id.startsWith('\0') || id.includes('vite/')) return 'react'
               if (!id.includes('node_modules')) return undefined
               if (id.includes('rapier')) return 'rapier' // Lab only
               if (/node_modules\/(three|postprocessing|@react-three\/fiber|its-fine|react-use-measure|suspend-react)\//.test(id)) return 'three'
-              if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react'
+              if (/node_modules\/(react|react-dom|scheduler|zustand|use-sync-external-store)\//.test(id)) return 'react'
               return undefined
             },
           },

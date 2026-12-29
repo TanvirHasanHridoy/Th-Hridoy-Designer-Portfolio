@@ -54,7 +54,7 @@ export const studies: Studies = {
       'Wie man bei Co-doku auf demselben Sudoku um die Wette oder gemeinsam spielt, mit Prüfung auf dem Server, Sprachchat und Solospielen ohne Netz.',
     lead: 'Alle im Raum bekommen im selben Moment dasselbe Sudoku. Um die Wette oder gemeinsam auf einem Gitter.',
     what: [
-      'Co-doku ist Sudoku mit anderen zusammen. Man öffnet einen Raum, teilt einen sechsstelligen Code und spielt gegen Freunde, oder man lässt sich in der Rangliste jemanden mit ähnlicher Wertung suchen. Im Koop-Modus füllen zwei Spieler von zwei Geräten aus dasselbe Gitter.',
+      'Co-doku ist Sudoku mit anderen zusammen. Man öffnet einen Raum, teilt einen sechsstelligen Code und spielt gegen Freunde, oder man lässt sich in der Rangliste jemanden mit ähnlicher Wertung suchen. Im Koop-Modus füllen zwei Leute von zwei Geräten aus dasselbe Gitter.',
       'Um Mitternacht gibt es ein neues Tagesrätsel für alle, und Tipps erklären den nächsten Schritt, statt nur ein Feld auszufüllen.',
     ],
     who: 'Alle, die Sudoku mögen und lieber nicht allein spielen. Es läuft im Browser, kostenlos und ohne Konto.',

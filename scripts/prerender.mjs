@@ -13,6 +13,9 @@ const site = await import(pathToFileURL(resolve(root, 'dist-ssr/entry-server.js'
 const template = await readFile(resolve(dist, 'index.html'), 'utf8')
 const manifest = JSON.parse(await readFile(resolve(dist, '.vite/manifest.json'), 'utf8'))
 
+/* the 3D code has to load after the page, never with it */
+if (/assets\/(three|rapier)-/.test(template)) throw new Error('prerender: the entry file pulls in the 3D code')
+
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
 /** the chunks a page needs before it can take over, so they load in parallel */
