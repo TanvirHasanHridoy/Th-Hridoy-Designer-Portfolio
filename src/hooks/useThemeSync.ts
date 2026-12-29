@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import gsap from 'gsap'
 import { useUI } from '../store/store'
 
@@ -24,15 +24,21 @@ const PALETTE = {
  */
 export function useThemeSync(): void {
   const theme = useUI((s) => s.theme)
+  const first = useRef(true)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
+    /* index.html already picked the right theme before the first paint */
+    if (first.current) {
+      first.current = false
+      return
+    }
     /* color transitions on buttons and links would chase the animated variables
        and stay unreadable for most of the fade; index.css pauses them */
     document.documentElement.dataset.themeSwitching = ''
     const tween = gsap.to(document.documentElement, {
       ...PALETTE[theme],
-      duration: 0.9,
+      duration: 0.6,
       ease: 'power2.inOut',
       onComplete: () => {
         delete document.documentElement.dataset.themeSwitching

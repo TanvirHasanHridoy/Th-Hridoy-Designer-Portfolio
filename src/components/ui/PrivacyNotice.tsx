@@ -10,13 +10,12 @@ export default function PrivacyNotice() {
 
   return (
     <details className="mt-10 border-t border-line pt-5">
-      <summary className="eyebrow w-fit">privacy · datenschutz</summary>
+      <summary className="eyebrow w-fit">Privacy · Datenschutz</summary>
       <div className="mt-5 grid gap-8 text-[0.9rem] leading-relaxed text-muted md:grid-cols-2">
         <div>
           <p>
-            This site sets no cookies, runs no analytics and loads its fonts from its own server.
-            One temporary marker (<code>sessionStorage</code>) remembers that the intro has played;
-            it is cleared when you close the tab.
+            This site sets no cookies, stores nothing on your device, runs no analytics and loads
+            its fonts from its own server.
           </p>
           <p className="mt-3">
             The hosting provider may process technical data such as your IP address to deliver the
@@ -33,9 +32,8 @@ export default function PrivacyNotice() {
         </div>
         <div lang="de">
           <p>
-            Diese Website setzt keine Cookies, nutzt keine Analyse-Tools und lädt Schriften vom
-            eigenen Server. Ein temporärer Eintrag (<code>sessionStorage</code>) merkt sich, dass
-            das Intro abgespielt wurde; er wird beim Schließen des Tabs gelöscht.
+            Diese Website setzt keine Cookies, speichert nichts auf deinem Gerät, nutzt keine
+            Analyse-Tools und lädt Schriften vom eigenen Server.
           </p>
           <p className="mt-3">
             Der Hosting-Anbieter kann technische Daten wie die IP-Adresse verarbeiten, um die Seite

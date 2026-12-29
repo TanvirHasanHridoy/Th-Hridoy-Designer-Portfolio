@@ -1,8 +1,7 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Group, PerspectiveCamera, Vector3 } from 'three'
+import { Group, Vector3 } from 'three'
 import { scrollStore, damp } from '../store/scrollStore'
-import { useUI } from '../store/store'
 import { prefersReducedMotion } from '../utils/motion'
 
 /**
@@ -27,7 +26,7 @@ export function CameraRig() {
     const { activeSection, pointerLerped, scrolledVelocitySmoothed } = scrollStore
 
     /* reduced motion: cut straight to the section framing — no dolly, no
-       parallax, no FOV breathing */
+       parallax */
     if (prefersReducedMotion()) {
       const still = FRAMES[Math.min(activeSection, FRAMES.length - 1)]
       scrollStore.entrance = 1
@@ -35,24 +34,16 @@ export function CameraRig() {
       lookTarget.current.set(...still.look)
       camera.lookAt(lookTarget.current)
       if (groupRef.current) groupRef.current.rotation.z = 0
-      const stillCam = camera as PerspectiveCamera
-      if (stillCam.fov !== 42) {
-        stillCam.fov = 42
-        stillCam.updateProjectionMatrix()
-      }
       return
     }
 
-    const ready = useUI.getState().ready
-
     /* entrance is the global cinematic ramp, handled right here */
-    scrollStore.entrance = damp(scrollStore.entrance, ready ? 1 : 0, 1.6, dt)
+    scrollStore.entrance = damp(scrollStore.entrance, 1, 1.6, dt)
 
     const frame = FRAMES[Math.min(activeSection, FRAMES.length - 1)]
 
-    /* entrance dolly: start pulled back, glide in as preloader lifts */
     const zTarget =
-      frame.position[2] + (ready ? 0 : 9) + pointerLerped.x * 0.18 + Math.max(scrolledVelocitySmoothed, 0) * 0.05
+      frame.position[2] + pointerLerped.x * 0.18 + Math.max(scrolledVelocitySmoothed, 0) * 0.05
 
     camera.position.x = damp(camera.position.x, frame.position[0] + pointerLerped.x * 0.42, 2.2, dt)
     camera.position.y = damp(camera.position.y, frame.position[1] + pointerLerped.y * 0.34, 2.2, dt)
@@ -67,10 +58,6 @@ export function CameraRig() {
     lookTarget.current.z = 0
     camera.lookAt(lookTarget.current)
 
-    /* FOV breathes open toward the entrance reveal */
-    const cam = camera as PerspectiveCamera
-    cam.fov = damp(cam.fov, ready ? 42 : 50, 2, dt)
-    cam.updateProjectionMatrix()
   })
 
   return <group ref={groupRef} />

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import gsap from 'gsap'
-import { ArrowUpRight, Crosshair, RotateCcw, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Minus, Play, Plus, RotateCcw, X } from 'lucide-react'
 import MaskedLines from '../components/ui/MaskedLines'
-import Magnetic from '../components/ui/Magnetic'
 import { GithubMark } from '../components/ui/BrandIcons'
 import { PROJECTS, type Project, type ProjectId } from '../data/projects'
 import { playCue } from '../audio/engine'
 import { useUI } from '../store/store'
 import { scrollStore } from '../store/scrollStore'
-import { lenisRef, scrollToSection } from '../hooks/useSmoothScroll'
+import { scrollToSection } from '../hooks/useSmoothScroll'
+import { prefersReducedMotion } from '../utils/motion'
 
 const STEP = (Math.PI * 2) / PROJECTS.length
 const TAU = Math.PI * 2
@@ -56,6 +56,21 @@ const tweenAngleTo = (i: number) => {
   gsap.to(car, { angle: target, duration: 1.05, ease: 'power3.inOut' })
 }
 
+const zoomBy = (factor: number) => {
+  const spin = scrollStore.modelSpin
+  spin.zoomTarget = Math.min(1.55, Math.max(0.75, spin.zoomTarget * factor))
+}
+
+const resetView = () => {
+  const spin = scrollStore.modelSpin
+  spin.yaw = 0
+  spin.pitch = 0
+  spin.yawVel = 0
+  spin.pitchVel = 0
+  spin.zoomTarget = 1
+  playCue('switch')
+}
+
 /**
  * Featured Work — the project-object carousel stage.
  *
@@ -63,7 +78,8 @@ const tweenAngleTo = (i: number) => {
  * objects in the persistent WebGL canvas (`ProjectModels` — no cards, no
  * cover slabs). This DOM stage owns:
  *   • a full-bleed drag surface — idle: drag spins the object ring with
- *     inertia; focused: drag rotates the expanded object, wheel zooms it
+ *     inertia; focused: drag rotates the expanded object, pinching zooms it
+ *     (the scroll wheel always scrolls the page)
  *   • tap targets — tapping the fronted object opens focus mode, tapping a
  *     shelved object brings it front and expands it in one gesture, tapping
  *     the expanded object replays its feature demo, tapping the void closes
@@ -113,6 +129,13 @@ export default function FeaturedWork() {
     let lastY = 0
     let downX = 0
     let downY = 0
+    /* two fingers on the expanded object: pinch to zoom */
+    const fingers = new Map<number, { x: number; y: number }>()
+    let pinch = 0
+    const spread = () => {
+      const [a, b] = [...fingers.values()]
+      return Math.hypot(a.x - b.x, a.y - b.y)
+    }
 
     const down = (e: PointerEvent) => {
       const ui = useUI.getState()
@@ -126,6 +149,15 @@ export default function FeaturedWork() {
       if (inPanel || onWidget) {
         mode = 'none' /* panel scrolls / clicks normally */
         return
+      }
+      if (e.pointerType === 'touch') {
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        if (fingers.size === 2 && ui.workFocusOpen) {
+          pinch = spread()
+          mode = 'none'
+          car.dragging = false
+          return
+        }
       }
       /* focused → drag rotates the object; idle → drag spins the ring */
       mode = ui.workFocusOpen ? 'rotate' : 'ring'
@@ -145,6 +177,13 @@ export default function FeaturedWork() {
       }
     }
     const move = (e: PointerEvent) => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pinch && fingers.size === 2) {
+        const now = spread()
+        zoomBy(now / pinch)
+        pinch = now
+        return
+      }
       if (mode === 'none') return
       const dx = e.clientX - lastX
       const dy = e.clientY - lastY
@@ -165,6 +204,8 @@ export default function FeaturedWork() {
       }
     }
     const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId)
+      if (fingers.size < 2) pinch = 0
       if (mode === 'none') return
       try {
         stage.releasePointerCapture(e.pointerId)
@@ -205,7 +246,9 @@ export default function FeaturedWork() {
         return
       }
     }
-    const cancel = () => {
+    const cancel = (e: PointerEvent) => {
+      fingers.delete(e.pointerId)
+      pinch = 0
       mode = 'none'
       car.dragging = false
     }
@@ -226,33 +269,21 @@ export default function FeaturedWork() {
     }
   }, [])
 
-  /* wheel zoom on the expanded object (panel keeps its own scrolling).
-     Page scroll is frozen for the duration of focus mode — the wheel
-     belongs to the object, and the section can't be scrolled away from
-     out from under the opened state. */
+  /* trackpad pinch arrives as ctrl+wheel: that zooms the object. A plain wheel
+     scrolls the page as usual, and the panel closes once the section leaves. */
   useEffect(() => {
     const stage = stageRef.current
     if (!stage || !focusOpen) return
-    const lenis = lenisRef.current
-    lenis?.stop()
     const onWheel = (e: WheelEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.('[data-focus-panel]')) return
+      if (!e.ctrlKey || (e.target as HTMLElement | null)?.closest?.('[data-focus-panel]')) return
       e.preventDefault()
-      const s = scrollStore.modelSpin
-      s.zoomTarget = Math.min(
-        1.55,
-        Math.max(0.75, s.zoomTarget * Math.exp(-e.deltaY * 0.0011)),
-      )
+      e.stopPropagation()
+      zoomBy(Math.exp(-e.deltaY * 0.01))
     }
     stage.addEventListener('wheel', onWheel, { passive: false })
     return () => {
       stage.removeEventListener('wheel', onWheel)
-      /* resume scrolling, but anchor Lenis's target to the actual position —
-         otherwise a queued pre-focus glide (hard flick into #work) resumes on
-         close and runs away with the page */
-      lenis?.start()
-      lenis?.scrollTo(lenis.scroll, { immediate: true })
-      /* drop any feature-row hover so the locator ring can't ghost on */
+      /* drop any feature highlight so the locator ring can't ghost on */
       scrollStore.hotspot = null
     }
   }, [focusOpen])
@@ -269,7 +300,7 @@ export default function FeaturedWork() {
           document.activeElement === document.body
         ) {
           panelRef.current
-            ?.querySelector<HTMLElement>('[aria-label="Close focus mode"]')
+            ?.querySelector<HTMLElement>('[aria-label="Close details"]')
             ?.focus({ preventScroll: true })
         }
       }, 220)
@@ -355,18 +386,6 @@ export default function FeaturedWork() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusOpen, focusIndex, featuredIndex])
 
-  /* context strip crossfade — content swap on featured change only */
-  useEffect(() => {
-    const strip = stripRef.current
-    if (!strip || focusOpen) return
-    gsap.fromTo(
-      strip,
-      { y: 22, autoAlpha: 0 },
-      { y: 0, autoAlpha: 1, duration: 0.55, ease: 'expo.out' },
-    )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [featuredIndex])
-
   /* detail panel stamp-in — on open and on project swap while focused */
   useEffect(() => {
     const panel = panelRef.current
@@ -374,7 +393,7 @@ export default function FeaturedWork() {
     gsap.fromTo(
       panel,
       { x: -26, autoAlpha: 0 },
-      { x: 0, autoAlpha: 1, duration: 0.6, ease: 'expo.out' },
+      { x: 0, autoAlpha: 1, duration: 0.35, ease: 'expo.out' },
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusIndex])
@@ -383,40 +402,29 @@ export default function FeaturedWork() {
     <section id="work" className="relative h-[175svh]">
       <div
         ref={stageRef}
-        className="absolute inset-0 sticky top-0 flex h-[100svh] flex-col px-5 pb-6 pt-[14vh] md:px-10"
+        className="page-x absolute inset-0 sticky top-0 flex h-[100svh] flex-col pb-6 pt-[14vh]"
       >
         {/* header — compact so the object carousel keeps the stage */}
         <div className={`flex flex-wrap items-end justify-between gap-4${focusOpen ? (sheetLayout || shortStage ? ' hidden' : ' max-md:hidden') : ''}`}>
-          <div>
-            <span className="eyebrow">selected work</span>
-            <MaskedLines
-              as="h2"
-              start="top 84%"
-              lines={['Featured Work']}
-              className="display-lg work-heading mt-4"
-            />
-          </div>
-          <p className="hidden max-w-[36ch] pb-2 text-sm leading-relaxed text-muted md:block">
+          <MaskedLines as="h2" lines={['Featured Work']} className="display-lg work-heading" />
+          <p className="hidden max-w-[30ch] pb-2 text-[0.95rem] leading-relaxed text-muted md:block">
             {focusOpen
-              ? (sceneFailed ? 'Use the arrow keys to switch projects. Press Esc to close.' : 'Drag to rotate, scroll to zoom, tap to replay. Press Esc to close.')
-              : sceneFailed
-                ? 'Three projects I designed and built. Open one for the details.'
-                : 'Three projects I designed and built. Drag to spin them, or open one for the details.'}
+              ? (sceneFailed ? 'Use the arrow keys to switch projects. Press Esc to close.' : 'Drag the object to turn it, or click it to replay its story. Press Esc to close.')
+              : 'Three projects I designed and built. Open one to see what it does.'}
           </p>
         </div>
 
         {/* ARENA — drag surface over the object ring */}
         <div
           ref={arenaRef}
-          data-cursor={!sceneFailed && (modelHover || focusOpen || !hasInteracted) ? 'DRAG' : ''}
-          data-cursor-variant="drag"
+          data-cursor={!sceneFailed && modelHover ? 'Drag' : ''}
           data-sfx="none"
           className="relative flex-1 touch-pan-y select-none"
           style={{ outline: 'none' }}
           role="group"
           tabIndex={0}
           aria-keyshortcuts="ArrowLeft ArrowRight Enter"
-          aria-label="Project object carousel — left and right arrow keys browse the projects, Enter opens the featured project, drag to explore"
+          aria-label="Projects. Left and right arrow keys switch between them, Enter opens the details."
           onKeyDown={onArenaKeyDown}
           onFocus={(e) =>
             setArenaKeyboard(
@@ -426,38 +434,34 @@ export default function FeaturedWork() {
           }
           onBlur={() => setArenaKeyboard(false)}
         >
-          {/* fronted-object reticle hint */}
+          {/* keyboard focus: the arena itself has no outline, so mark the object */}
           <div
             hidden={sceneFailed}
-            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed"
+            className="pointer-events-none absolute left-1/2 top-1/2 size-[min(26vw,170px)] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-accent"
             style={{
-              width: 'min(26vw, 170px)',
-              height: 'min(26vw, 170px)',
-              opacity:
-                arenaKeyboard && !focusOpen ? 0.9 : hasInteracted || focusOpen ? 0 : 0.4,
-              transition: 'opacity .6s var(--e-io), border-color .3s var(--e-io)',
-              borderColor:
-                arenaKeyboard && !focusOpen
-                  ? 'var(--c-accent)'
-                  : 'color-mix(in srgb, var(--c-fg) 30%, transparent)',
+              opacity: arenaKeyboard && !focusOpen ? 0.9 : 0,
+              transition: 'opacity .2s var(--e-out)',
             }}
             aria-hidden
           />
-          <div
-            hidden={sceneFailed}
-            className="pointer-events-none absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap eyebrow"
-            style={{
-              opacity:
-                arenaKeyboard && !focusOpen ? 1 : hasInteracted || focusOpen ? 0 : 1,
-              transition: 'opacity .6s var(--e-io)',
-              color: arenaKeyboard && !focusOpen ? 'var(--c-accent-ink)' : undefined,
-            }}
-            aria-hidden
-          >
-            {arenaKeyboard && !focusOpen
-              ? '← → browse · enter to open'
-              : 'drag to spin · tap an object'}
-          </div>
+          {!focusOpen && (
+            <div className="absolute inset-x-0 bottom-3 flex items-center justify-between gap-3">
+              <StepButton dir={-1} active={featuredIndex} onPick={goTo} />
+              {!sceneFailed && (
+                <span
+                  className={`eyebrow pointer-events-none rounded-full bg-bg px-3 py-1 text-center ${arenaKeyboard ? '' : 'md:hidden'}`}
+                  style={{
+                    opacity: arenaKeyboard || !hasInteracted ? 1 : 0,
+                    transition: 'opacity .3s var(--e-out)',
+                  }}
+                  aria-hidden
+                >
+                  {arenaKeyboard ? 'Arrow keys to switch, Enter to open' : 'Drag to spin'}
+                </span>
+              )}
+              <StepButton dir={1} active={featuredIndex} onPick={goTo} />
+            </div>
+          )}
         </div>
 
         {/* BOTTOM STRIP — idle context card (fades away in focus mode) */}
@@ -473,25 +477,11 @@ export default function FeaturedWork() {
             transform: focusOpen ? 'translateY(16px) scale(0.985)' : 'none',
             pointerEvents: focusOpen ? 'none' : 'auto',
             transition:
-              'opacity .5s var(--e-io), transform .5s var(--e-io)',
+              'opacity .25s var(--e-out), transform .25s var(--e-out)',
           }}
         >
           <div className="flex flex-wrap items-start justify-between gap-4 md:gap-5">
             <div className="flex min-w-0 flex-1 basis-full items-start gap-4 md:basis-auto md:gap-6">
-              <span
-                className="no-select hidden leading-none sm:block"
-                aria-hidden
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 'clamp(2.6rem, 5vw, 4.6rem)',
-                  letterSpacing: '-0.04em',
-                  color: 'var(--c-fg)',
-                  opacity: 0.55,
-                }}
-              >
-                {idleProject.index}
-              </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 sm:gap-3">
                   <h3
@@ -500,11 +490,9 @@ export default function FeaturedWork() {
                   >
                     {idleProject.title}
                   </h3>
-                  <span className="eyebrow rounded-full border border-line px-2.5 py-1">
-                    {idleProject.year}
-                  </span>
+                  <span className="eyebrow">{idleProject.year}</span>
                 </div>
-                <p className="eyebrow mt-2 truncate">{idleProject.tags.join(' • ')}</p>
+                <p className="eyebrow mt-1 truncate">{idleProject.tags.join(', ')}</p>
                 <p className="mt-2 max-w-[52ch] text-[0.88rem] leading-relaxed text-muted line-clamp-2 sm:text-[0.92rem]">
                   {idleProject.description}
                 </p>
@@ -521,8 +509,6 @@ export default function FeaturedWork() {
                   openerRef.current = e.currentTarget
                   openDetails(featuredIndex)
                 }}
-                data-cursor=""
-                data-cursor-variant="magnetic"
                 aria-label={`Details about ${idleProject.title}`}
                 className="pill btn-solid !px-5 !py-3.5 !text-[0.9rem] max-sm:!px-4"
               >
@@ -539,18 +525,14 @@ export default function FeaturedWork() {
             </div>
           </div>
 
-          {/* dot selectors — tween the ring */}
+          {/* project names — bring that object to the front */}
           <div
-            className="mt-4 flex items-center gap-2"
+            className="-mx-2.5 mt-3 flex items-center"
             role="group"
             aria-label="Choose a project"
             onKeyDown={onTabsKeyDown}
           >
-            <ProjectDots active={featuredIndex} onPick={goTo} />
-            <span className="eyebrow ml-2 hidden sm:inline">
-              {String(featuredIndex + 1).padStart(2, '0')} /{' '}
-              {String(PROJECTS.length).padStart(2, '0')}
-            </span>
+            <ProjectTabs active={featuredIndex} onPick={goTo} />
           </div>
         </div>
 
@@ -567,7 +549,7 @@ export default function FeaturedWork() {
               sheetLayout
                 ? 'bottom-4 left-4 right-4 mx-auto max-h-[56svh] max-w-[640px] md:max-h-[52svh] md:pb-5'
                 : shortStage
-                  ? 'bottom-4 left-5 right-auto top-[calc(19svh+1rem)] max-h-[calc(81svh-2rem)] w-[min(46vw,440px)] md:left-10 md:pb-5'
+                  ? 'bottom-4 right-auto top-[calc(19svh+1rem)] max-h-[calc(81svh-2rem)] w-[min(46vw,440px)] md:pb-5'
                   : 'bottom-9 right-auto top-[29vh] max-h-[65svh] w-[min(36vw,440px)] md:pb-5'
             }`}
             style={{
@@ -579,13 +561,22 @@ export default function FeaturedWork() {
             <FocusPanel project={focusedProject} featuredIndex={featuredIndex} onGoTo={goTo} />
           </div>
         )}
+        {focusOpen && !sceneFailed && (
+          <ViewControls
+            className={
+              sheetLayout
+                ? 'bottom-[calc(56svh+1.75rem)] md:bottom-[calc(52svh+1.75rem)]'
+                : 'bottom-9'
+            }
+          />
+        )}
       </div>
     </section>
   )
 }
 
-/** project switcher — slim bars inside 24px-tall hit areas (WCAG 2.5.8) */
-function ProjectDots({ active, onPick }: { active: number; onPick: (i: number) => void }) {
+/** project switcher — the three names, 24px+ tall hit areas (WCAG 2.5.8) */
+function ProjectTabs({ active, onPick }: { active: number; onPick: (i: number) => void }) {
   return (
     <>
       {PROJECTS.map((p, i) => (
@@ -594,25 +585,68 @@ function ProjectDots({ active, onPick }: { active: number; onPick: (i: number) =
           type="button"
           aria-current={i === active ? 'true' : undefined}
           aria-label={`Show ${p.title}`}
-          title={p.title}
           onClick={() => onPick(i)}
-          className="grid h-6 min-w-6 place-items-center"
-          data-cursor-variant="magnetic"
-          data-cursor=""
+          className={`relative px-2.5 py-2 text-[0.9rem] font-semibold transition-colors ${
+            i === active ? 'text-fg' : 'text-muted hover:text-fg'
+          }`}
         >
+          {p.title}
           <span
-            className="block h-1 rounded-full transition-all duration-300"
-            style={{
-              width: i === active ? 34 : 16,
-              background:
-                i === active
-                  ? 'var(--c-accent)'
-                  : 'color-mix(in srgb, var(--c-fg) 50%, transparent)',
-            }}
+            className="absolute inset-x-2.5 bottom-0.5 h-[3px] rounded-full bg-accent transition-opacity"
+            style={{ opacity: i === active ? 1 : 0 }}
+            aria-hidden
           />
         </button>
       ))}
     </>
+  )
+}
+
+/** previous / next beside the ring, labelled with the project it leads to */
+function StepButton({
+  dir,
+  active,
+  onPick,
+}: {
+  dir: 1 | -1
+  active: number
+  onPick: (i: number) => void
+}) {
+  const i = (active + dir + PROJECTS.length) % PROJECTS.length
+  const Arrow = dir < 0 ? ArrowLeft : ArrowRight
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(i)}
+      aria-label={`${dir < 0 ? 'Previous' : 'Next'} project: ${PROJECTS[i].title}`}
+      className={`pill btn-blank min-h-11 !gap-2 max-sm:!px-3.5 ${dir > 0 ? 'flex-row-reverse' : ''}`}
+    >
+      <Arrow size={17} aria-hidden />
+      <span className="max-[359px]:hidden">{PROJECTS[i].title}</span>
+    </button>
+  )
+}
+
+/** zoom and reset for the expanded object */
+function ViewControls({ className = '' }: { className?: string }) {
+  const button =
+    'grid size-11 place-items-center rounded-full text-fg transition-colors hover:text-accent-ink'
+  return (
+    <div
+      role="group"
+      aria-label="Object view"
+      className={`absolute right-[max(1.25rem,calc((100%-85rem)/2))] z-10 flex rounded-full border border-line bg-bg ${className}`}
+    >
+      <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.2)} className={button}>
+        <Minus size={17} aria-hidden />
+      </button>
+      <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1.2)} className={button}>
+        <Plus size={17} aria-hidden />
+      </button>
+      <button type="button" aria-label="Reset view" onClick={resetView} className={button}>
+        <RotateCcw size={15} aria-hidden />
+      </button>
+    </div>
   )
 }
 
@@ -622,8 +656,6 @@ function ProjectGithubButton({ label, href, title }: { label: string; href: stri
       href={href}
       target="_blank"
       rel="noreferrer"
-      data-cursor-variant="magnetic"
-      data-cursor="CODE"
       aria-label={`${title} on ${label}`}
       className="grid size-11 place-items-center rounded-full border border-line text-muted transition-colors duration-300 hover:border-accent hover:text-accent-ink"
     >
@@ -633,8 +665,8 @@ function ProjectGithubButton({ label, href, title }: { label: string; href: stri
 }
 
 /** Primary project action: the live site, or the source while there is no demo. */
-function OpenProjectButton({ project }: { project: Project }) {
-  const className = 'pill btn-sweep !px-5 !py-3.5 !text-[0.9rem] max-sm:!px-4'
+function OpenProjectButton({ project, solid = false }: { project: Project; solid?: boolean }) {
+  const className = `pill ${solid ? 'btn-solid' : 'btn-sweep'} !px-5 !py-3.5 !text-[0.9rem] max-sm:!px-4`
 
   if (!project.demo) {
     if (!project.href) return null
@@ -643,8 +675,6 @@ function OpenProjectButton({ project }: { project: Project }) {
         href={project.href}
         target="_blank"
         rel="noreferrer"
-        data-cursor="CODE"
-        data-cursor-variant="magnetic"
         className={className}
       >
         View source
@@ -654,19 +684,10 @@ function OpenProjectButton({ project }: { project: Project }) {
   }
 
   return (
-    <Magnetic strength={0.45}>
-      <a
-        href={project.demo}
-        target="_blank"
-        rel="noreferrer"
-        data-cursor="OPEN"
-        data-cursor-variant="magnetic"
-        className={className}
-      >
-        Open project
-        <ArrowUpRight size={15} />
-      </a>
-    </Magnetic>
+    <a href={project.demo} target="_blank" rel="noreferrer" className={className}>
+      Open project
+      <ArrowUpRight size={15} />
+    </a>
   )
 }
 
@@ -680,21 +701,41 @@ function FocusPanel({
   featuredIndex: number
   onGoTo: (i: number) => void
 }) {
-  const lastPointerType = useRef<string>('mouse')
+  const sceneFailed = useUI((s) => s.sceneFailed)
+  /* the feature being shown on the object right now */
+  const [playing, setPlaying] = useState<number | null>(null)
+  const introTimer = useRef(0)
+  const endTimer = useRef(0)
+
+  /** play one feature on the 3D object and point at the part it happens on */
+  const play = (i: number) => {
+    window.clearTimeout(introTimer.current)
+    window.clearTimeout(endTimer.current)
+    scrollStore.modelAction.n += 1
+    scrollStore.modelAction.name = FEATURE_ACTIONS[project.id]?.[i] ?? null
+    scrollStore.hotspot = i
+    setPlaying(i)
+    endTimer.current = window.setTimeout(() => {
+      setPlaying(null)
+      if (scrollStore.hotspot === i) scrollStore.hotspot = null
+    }, 3400)
+  }
+
+  /* opening a project shows its first feature, so the list explains itself */
+  useEffect(() => {
+    setPlaying(null)
+    if (!prefersReducedMotion() && !sceneFailed) introTimer.current = window.setTimeout(() => play(0), 1000)
+    return () => {
+      window.clearTimeout(introTimer.current)
+      window.clearTimeout(endTimer.current)
+      scrollStore.hotspot = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id, sceneFailed])
 
   const close = () => {
     playCue('close')
     useUI.getState().closeFocus()
-  }
-
-  const resetView = () => {
-    const spin = scrollStore.modelSpin
-    spin.yaw = 0
-    spin.pitch = 0
-    spin.yawVel = 0
-    spin.pitchVel = 0
-    spin.zoomTarget = 1
-    playCue('switch')
   }
 
   const onTabKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -708,69 +749,34 @@ function FocusPanel({
 
   return (
     <div className="relative">
-      <div className="absolute right-0 top-0 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={resetView}
-          data-cursor-variant="magnetic"
-          data-cursor="RESET"
-          aria-label="Reset object rotation and zoom"
-          title="Reset object view"
-          className="grid size-10 place-items-center rounded-full border border-line text-muted transition-colors hover:border-accent hover:text-accent-ink"
-        >
-          <RotateCcw size={15} />
-        </button>
+      <div className="absolute -right-2 -top-2">
         <button
           type="button"
           onClick={close}
-          data-cursor-variant="magnetic"
-          data-cursor="CLOSE"
-          aria-label="Close focus mode"
-          className="grid size-10 place-items-center rounded-full border border-line text-muted transition-colors hover:border-accent hover:text-accent-ink"
+          aria-label="Close details"
+          className="grid size-11 place-items-center rounded-full text-muted transition-colors hover:text-fg"
         >
-          <X size={17} />
+          <X size={20} aria-hidden />
         </button>
       </div>
 
       <div>
-        {/* numeral + title row */}
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 pe-24 md:pe-28">
-          <span
-            className="no-select leading-none"
-            aria-hidden
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontWeight: 700,
-              fontSize: 'clamp(2.2rem, 4vw, 3.4rem)',
-              letterSpacing: '-0.04em',
-              color: 'var(--c-accent-ink)',
-              opacity: 0.85,
-            }}
-          >
-            {project.index}
-          </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="display-md" style={{ fontSize: 'clamp(1.5rem, 2.6vw, 2.4rem)' }}>
-              {project.title}
-            </h3>
-            <span className="eyebrow rounded-full border border-line px-2.5 py-1">
-              {project.year}
-            </span>
-            <span className="eyebrow text-accent-ink">focus mode</span>
-          </div>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pe-12">
+          <h3 className="display-md" style={{ fontSize: 'clamp(1.5rem, 2.6vw, 2.4rem)' }}>
+            {project.title}
+          </h3>
+          <span className="eyebrow">{project.year}</span>
         </div>
         <p className="mt-3 text-[0.92rem] leading-relaxed text-muted">
           {project.description}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          <OpenProjectButton project={project} />
+          <OpenProjectButton project={project} solid />
           {project.demo && project.href && (
             <a
               href={project.href}
               target="_blank"
               rel="noreferrer"
-              data-cursor-variant="magnetic"
-              data-cursor="CODE"
               className="pill !px-5 !py-3.5 !text-[0.9rem] max-sm:!px-4"
             >
               View source
@@ -779,36 +785,17 @@ function FocusPanel({
           )}
         </div>
         {!project.href && (
-          <p className="mt-3 text-[0.85rem] leading-snug text-muted">
+          <p className="mt-3 text-[0.875rem] leading-snug text-muted">
             Private code. I’m happy to walk you through it.
           </p>
         )}
         {!project.demo && (
-          <p className="mt-3 text-[0.85rem] leading-snug text-muted">No live demo yet.</p>
+          <p className="mt-3 text-[0.875rem] leading-snug text-muted">No live demo yet.</p>
         )}
 
-        <p className="eyebrow mt-3 sm:hidden">
-          drag to rotate · tap to replay
-        </p>
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="eyebrow">key features</p>
-          <span
-            id="feature-locator-hint"
-            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.62rem] font-medium uppercase tracking-[0.14em]"
-            style={{
-              color: 'var(--c-accent-ink)',
-              borderColor: 'color-mix(in srgb, var(--c-accent) 32%, transparent)',
-            }}
-          >
-            <Crosshair size={11} strokeWidth={2.2} className="locator-cue-icon" aria-hidden />
-            <span className="sm:hidden">tap to locate</span>
-            <span className="hidden sm:inline">hover to locate</span>
-          </span>
-        </div>
-        <p className="mt-2 text-[0.72rem] leading-relaxed tracking-wide text-muted">
-          <span className="hidden sm:inline">Hover or focus a feature to point it out on the object. Click to run it.</span>
-          <span className="sm:hidden">Tap a feature to point it out on the object. Tap again to run it.</span>
+        <h4 className="mt-5 text-[0.95rem] font-semibold">What it does</h4>
+        <p className="eyebrow mt-0.5" id="feature-hint">
+          {sceneFailed ? 'The main features' : 'Pick one to see it on the object.'}
         </p>
         <ul className="mt-1.5 space-y-1">
           {project.features.map((f, i) => (
@@ -816,19 +803,8 @@ function FocusPanel({
               <button
                 type="button"
                 onClick={() => {
-                  /* touch has no hover: first tap locates, second tap runs */
-                  if (lastPointerType.current === 'touch' && scrollStore.hotspot !== i) {
-                    scrollStore.hotspot = i
-                    playCue('locate')
-                    return
-                  }
                   playCue('run')
-                  scrollStore.modelAction.n += 1
-                  scrollStore.modelAction.name = FEATURE_ACTIONS[project.id]?.[i] ?? null
-                  scrollStore.hotspot = i
-                }}
-                onPointerDown={(e) => {
-                  lastPointerType.current = e.pointerType
+                  play(i)
                 }}
                 onPointerEnter={(e) => {
                   if (e.pointerType !== 'touch') scrollStore.hotspot = i
@@ -839,71 +815,45 @@ function FocusPanel({
                   }
                 }}
                 onFocus={(e) => {
-                  if (lastPointerType.current === 'touch' && !e.currentTarget.matches(':focus-visible')) {
-                    return
-                  }
+                  if (!e.currentTarget.matches(':focus-visible')) return
                   scrollStore.hotspot = i
-                  if (e.currentTarget.matches(':focus-visible')) playCue('locate')
+                  playCue('locate')
                 }}
                 onBlur={() => {
                   if (scrollStore.hotspot === i) scrollStore.hotspot = null
                 }}
-                data-cursor="LOCATE"
-                data-cursor-variant="locate"
                 data-sfx="locate"
-                title="Hover or tap to locate on the object · click/tap again to run"
-                aria-describedby="feature-locator-hint"
-                className="group -mx-2 flex w-full items-start gap-2.5 rounded-md px-2 py-1 text-left transition-colors duration-300 hover:bg-[color-mix(in_srgb,var(--c-accent)_9%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--c-accent)_9%,transparent)]"
+                aria-describedby="feature-hint"
+                data-playing={playing === i ? '' : undefined}
+                className="group -mx-2 flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors data-playing:bg-[color-mix(in_srgb,var(--c-accent)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--c-accent)_9%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--c-accent)_9%,transparent)]"
               >
-                <span
-                  className="mt-[6px] inline-block size-2 shrink-0 rounded-[3px] transition-transform duration-300 group-hover:scale-125 group-focus-visible:scale-125"
-                  style={{ background: 'var(--c-accent)' }}
-                  aria-hidden
-                />
                 <span className="text-[0.9rem] leading-snug" style={{ color: 'var(--c-fg)' }}>
                   {f}
                 </span>
-                <span
-                  className="ml-auto mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-line text-muted opacity-35 transition-all duration-300 group-hover:border-accent group-hover:text-accent-ink group-hover:opacity-100 group-focus-visible:border-accent group-focus-visible:text-accent-ink group-focus-visible:opacity-100"
-                  aria-hidden
-                >
-                  <Crosshair size={12} strokeWidth={2} />
-                </span>
+                {!sceneFailed && (
+                  <Play
+                    size={14}
+                    aria-hidden
+                    className="ml-auto mt-1 shrink-0 text-accent-ink opacity-60 transition-opacity group-hover:opacity-100 group-data-playing:fill-current group-data-playing:opacity-100"
+                  />
+                )}
               </button>
             </li>
           ))}
         </ul>
 
-        <p className="eyebrow mt-4">tech stack</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {project.tech.map((tk) => (
-            <span
-              key={tk}
-              className="eyebrow rounded-full border border-line px-3 py-1.5"
-              style={{ color: 'var(--c-fg)' }}
-            >
-              {tk}
-            </span>
-          ))}
-        </div>
-
-        <p className="eyebrow mt-4 hidden sm:block">
-          ← → switch · drag rotate · scroll zoom · tap replay · esc close
-        </p>
+        <h4 className="mt-5 text-[0.95rem] font-semibold">Built with</h4>
+        <p className="mt-1 text-[0.9rem] leading-relaxed text-muted">{project.tech.join(', ')}</p>
       </div>
 
       {/* project switcher inside focus mode (← / → keys too) */}
       <div
-        className="mt-4 flex items-center gap-2 pe-10 md:pe-12"
+        className="-mx-2.5 mt-4 flex items-center border-t border-line pt-2"
         role="group"
         aria-label="Choose a project"
         onKeyDown={onTabKey}
       >
-        <ProjectDots active={featuredIndex} onPick={onGoTo} />
-        <span className="eyebrow ml-2">
-          {String(featuredIndex + 1).padStart(2, '0')} /{' '}
-          {String(PROJECTS.length).padStart(2, '0')}
-        </span>
+        <ProjectTabs active={featuredIndex} onPick={onGoTo} />
       </div>
     </div>
   )

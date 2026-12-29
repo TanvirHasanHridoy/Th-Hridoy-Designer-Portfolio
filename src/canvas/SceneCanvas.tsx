@@ -1,9 +1,7 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
-import { EffectComposer, Bloom, Vignette, Noise } from '@react-three/postprocessing'
-import { BlendFunction } from 'postprocessing'
-import { HeroArtifact } from './HeroArtifact'
+import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing'
 import { ParticleField } from './ParticleField'
 import { CameraRig } from './CameraRig'
 import { WorkCarousel } from './WorkCarousel'
@@ -53,14 +51,40 @@ function LazyPit() {
  * There is exactly one `<Canvas>` for the entire application. It is
  * position-fixed, full-viewport, sits behind the DOM (z-index 0,
  * pointer-events: none) and choreographs itself by reading the reactive
- * `scrollStore` inside useFrame — nothing here triggers React re-renders.
+ * `scrollStore` inside useFrame. It only renders while a section with 3D in it
+ * is on screen.
  */
 export function SceneCanvas() {
+  /* About and Contact have nothing 3D to show: fade the canvas out there and,
+     once the exit animations are done, stop rendering altogether */
+  const needed = useUI(
+    (s) =>
+      s.carouselActive ||
+      s.pitActive ||
+      s.currentSection === '#hero' ||
+      s.currentSection === '#work',
+  )
+  const [running, setRunning] = useState(true)
+  useEffect(() => {
+    if (needed) {
+      setRunning(true)
+      return
+    }
+    const id = window.setTimeout(() => setRunning(false), 900)
+    return () => window.clearTimeout(id)
+  }, [needed])
+
   return (
-    <div aria-hidden className="fixed inset-0 z-0" style={{ pointerEvents: 'none' }}>
+    <div
+      aria-hidden
+      data-scene={running ? 'running' : 'paused'}
+      className="fixed inset-0 z-0"
+      style={{ pointerEvents: 'none', opacity: needed ? 1 : 0, transition: 'opacity .6s var(--e-out)' }}
+    >
       <Canvas
+        frameloop={running ? 'always' : 'never'}
         dpr={[1, initialQuality === 'low' ? 1 : displayDpr]}
-        camera={{ position: [0, 0.1, 16], fov: 50, near: 0.1, far: 80 }}
+        camera={{ position: [0, 0.1, 9], fov: 42, near: 0.1, far: 80 }}
         gl={{
           antialias: true,
           alpha: true,
@@ -86,7 +110,6 @@ export function SceneCanvas() {
             <Lightformer form="rect" intensity={1.1} color="#101024" position={[8, -2, 4]} scale={[6, 10, 1]} />
           </Environment>
 
-          <HeroArtifact />
           <ParticleField />
           <WorkCarousel />
           <LazyPit />
@@ -94,9 +117,8 @@ export function SceneCanvas() {
           {/* postprocessing MSAA is what actually anti-aliases the composer
               render target; the renderer's antialias flag alone was unused. */}
           <EffectComposer multisampling={compactDevice ? 2 : 4}>
-            <Bloom intensity={0.55} luminanceThreshold={0.72} luminanceSmoothing={0.28} mipmapBlur />
-            <Noise opacity={0.05} blendFunction={BlendFunction.OVERLAY} />
-            <Vignette offset={0.28} darkness={0.55} eskil={false} />
+            <Bloom intensity={0.55} luminanceThreshold={0.9} luminanceSmoothing={0.1} mipmapBlur />
+            <Vignette offset={0.28} darkness={0.35} eskil={false} />
           </EffectComposer>
         </Suspense>
       </Canvas>

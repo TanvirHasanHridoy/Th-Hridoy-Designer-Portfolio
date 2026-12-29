@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { playCue, type SoundCue } from '../audio/engine'
 
-const HOVER_SELECTOR = '[data-sfx],a,button,[data-cursor]'
+const HOVER_SELECTOR = '[data-sfx],a,button'
 
 /**
  * Delegated hover sonification. One quiet tick when the pointer first enters

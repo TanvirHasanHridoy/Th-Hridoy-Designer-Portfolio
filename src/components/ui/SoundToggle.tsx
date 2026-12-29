@@ -9,8 +9,6 @@ export default function SoundToggle({ className }: { className?: string }) {
   return (
     <button
       type="button"
-      data-cursor-variant="magnetic"
-      data-cursor=""
       aria-pressed={soundOn}
       onClick={() => setSoundOn(!soundOn)}
       className={cn('pill pointer-events-auto btn-blank transition-colors', className)}

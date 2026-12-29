@@ -4,7 +4,7 @@ The portfolio of S M Tanvir Hasan Hridoy, full-stack developer in Chemnitz, Germ
 Live at [www.devhridoy.site](https://www.devhridoy.site).
 
 The three featured projects are interactive 3D objects you can spin, open and
-replay. The Lab section runs a small physics scene in the browser.
+replay. In the Lab you can pick up physics shapes and throw them.
 
 ## Built with
 

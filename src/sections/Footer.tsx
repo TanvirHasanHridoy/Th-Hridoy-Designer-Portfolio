@@ -14,7 +14,7 @@ export default function Footer() {
 
   /* live clock — Chemnitz runs on Europe/Berlin */
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000)
+    const id = window.setInterval(() => setNow(new Date()), 10_000)
     return () => window.clearInterval(id)
   }, [])
 
@@ -22,7 +22,6 @@ export default function Footer() {
     timeZone: 'Europe/Berlin',
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
     hour12: false,
   }).format(now)
 
@@ -71,14 +70,13 @@ export default function Footer() {
   return (
     <footer
       id="contact"
-      className="relative flex min-h-[100svh] flex-col justify-between px-5 pb-10 pt-[16vh] md:px-10"
+      className="page-x relative flex min-h-[100svh] flex-col justify-between pb-10 pt-[16vh]"
     >
       {/* CTA */}
       <div>
-        <span className="eyebrow">contact</span>
+        <p className="eyebrow">Contact</p>
         <MaskedLines
           as="h2"
-          start="top 86%"
           lines={["Let's Build", 'Something Great.']}
           className="display-xl mt-6"
         />
@@ -90,19 +88,18 @@ export default function Footer() {
       {/* info grid — located / socials / direct-message form */}
       <div className="mt-[7vh] grid gap-10 border-t border-line pt-8 md:grid-cols-4">
         <div>
-          <span className="eyebrow">located</span>
+          <h3 className="eyebrow">Based in</h3>
           <p className="mt-3 text-[0.95rem] font-semibold">Chemnitz, Germany</p>
-          <p className="eyebrow mt-1">{PROFILE.timezone}</p>
-          <p
-            className="mt-2 font-mono text-[1.15rem] font-bold tracking-tight"
-            style={{ color: 'var(--c-accent-ink)', fontVariantNumeric: 'tabular-nums' }}
+                    <p
+            className="mt-1 text-[0.95rem] text-muted"
+            style={{ fontVariantNumeric: 'tabular-nums' }}
           >
-            {timeStr}
+            {timeStr} local time
           </p>
         </div>
 
         <div>
-          <span className="eyebrow">elsewhere</span>
+          <h3 className="eyebrow">Elsewhere</h3>
           <div className="mt-3 flex flex-col items-start gap-2">
             <RollLink
               label="GitHub"
@@ -124,15 +121,8 @@ export default function Footer() {
 
         {/* direct-message form — first on phones */}
         <div className="max-md:order-first md:col-span-2">
-          <span className="eyebrow">direct message</span>
-          <div
-            className="mt-3 rounded-[20px] border border-line p-5 md:p-6"
-            style={{
-              background: 'color-mix(in srgb, var(--c-bg) 74%, transparent)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-            }}
-          >
+          <h3 className="eyebrow">Write to me</h3>
+          <div className="mt-3">
             <form onSubmit={onFormSubmit} className="grid gap-3.5">
               {/* honeypot: visually hidden, never tabbable */}
               <label
@@ -150,7 +140,7 @@ export default function Footer() {
               </label>
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <label className="grid gap-2">
-                  <span className="eyebrow">name</span>
+                  <span className="eyebrow">Name</span>
                   <input
                     name="name"
                     required
@@ -162,7 +152,7 @@ export default function Footer() {
                   />
                 </label>
                 <label className="grid gap-2">
-                  <span className="eyebrow">email</span>
+                  <span className="eyebrow">Email</span>
                   <input
                     name="email"
                     type="email"
@@ -176,7 +166,7 @@ export default function Footer() {
                 </label>
               </div>
               <label className="grid gap-2">
-                <span className="eyebrow">message</span>
+                <span className="eyebrow">Message</span>
                 <textarea
                   name="message"
                   required
@@ -191,8 +181,6 @@ export default function Footer() {
                 <button
                   type="submit"
                   disabled={!inboxReady || status === 'sending'}
-                  data-cursor={inboxReady ? 'SEND' : undefined}
-                  data-cursor-variant="magnetic"
                   className="pill btn-solid !py-3.5 !text-[0.9rem] !px-6 disabled:!opacity-40"
                 >
                   {status === 'sending' ? 'Sending…' : 'Send message'}
@@ -203,8 +191,6 @@ export default function Footer() {
                     href={PROFILE.links.linkedin}
                     target="_blank"
                     rel="noreferrer"
-                    data-cursor="OPEN"
-                    data-cursor-variant="magnetic"
                     className="pill !px-5 !py-3.5 !text-[0.9rem]"
                   >
                     Message on LinkedIn
@@ -213,14 +199,14 @@ export default function Footer() {
                 )}
                 <span className="eyebrow" role="status" aria-live="polite">
                   {!inboxReady
-                    ? 'the form is offline — LinkedIn reaches me directly.'
+                    ? 'The form is offline. Please message me on LinkedIn.'
                     : status === 'sending'
-                      ? 'sending your message…'
+                      ? 'Sending your message…'
                       : status === 'sent'
-                        ? 'message received — thanks for reaching out.'
+                        ? 'Message received. Thank you for writing.'
                         : status === 'error'
-                          ? 'could not send — please message me on LinkedIn instead.'
-                          : 'goes straight to my inbox.'}
+                          ? 'That didn’t send. Please message me on LinkedIn instead.'
+                          : 'Goes straight to my inbox.'}
                 </span>
               </div>
             </form>

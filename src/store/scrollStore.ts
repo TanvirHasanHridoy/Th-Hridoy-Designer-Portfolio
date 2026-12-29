@@ -36,7 +36,7 @@ export const scrollStore = {
 
   /** Index of the currently pinned section (drives camera choreography) */
   activeSection: 0,
-  /** Smoothed 0→1 hero-entrance progress, pushed by the preloader */
+  /** Smoothed 0→1 page entrance */
   entrance: 0,
 
   /** Work carousel turntable — fed by the DOM drag overlay, read in useFrame */
@@ -49,6 +49,19 @@ export const scrollStore = {
     dragging: false,
     /** slow ambient drift until the user first interacts */
     interacted: false,
+  },
+
+  /** Free area above the hero headline, in page pixels (measured in Hero.tsx);
+      the three project objects stand in it. `active` while they do. */
+  heroStage: { x: 0, y: 0, w: 0, h: 0, active: false },
+
+  /** Lab shapes: the canvas writes where each one is on screen, the section
+      reads it to decide whether a press lands on a shape and which one is held */
+  pit: {
+    shapes: [] as Array<{ x: number; y: number; r: number; depth: number }>,
+    held: -1,
+    /** bump to toss every shape at once */
+    scatter: 0,
   },
 
   /* Project-model interaction plumbing (see ProjectModels.tsx) */
@@ -66,7 +79,7 @@ export const scrollStore = {
     r: number
     ok: boolean
   }>,
-  /** Focus-mode showpiece manipulation (drag-rotate inertia + wheel zoom),
+  /** Focus-mode showpiece manipulation (drag-rotate inertia + zoom),
       fed by the DOM interaction layer and integrated per-frame in the stage */
   modelSpin: {
     /** user yaw/pitch (rad) applied to the focused object */
@@ -75,7 +88,7 @@ export const scrollStore = {
     /** rotation inertia (rad/s) after release */
     yawVel: 0,
     pitchVel: 0,
-    /** wheel zoom factor (current damped value + raw target) */
+    /** zoom factor (current damped value + raw target) */
     zoom: 1,
     zoomTarget: 1,
   },

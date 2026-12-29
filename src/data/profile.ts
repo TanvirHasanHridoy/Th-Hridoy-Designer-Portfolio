@@ -9,7 +9,6 @@ export const PROFILE = {
   name: 'S M Tanvir Hasan Hridoy',
   role: 'Full-Stack Developer',
   location: 'Chemnitz, Germany',
-  timezone: 'Europe/Berlin · CET / CEST',
   /** hero line under the headline */
   intro:
     'My latest projects are a job-application helper, a multiplayer Sudoku site and a travel alarm for phones. I’m open to working-student and entry-level roles.',

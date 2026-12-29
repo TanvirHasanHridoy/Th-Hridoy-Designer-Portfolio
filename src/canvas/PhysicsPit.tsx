@@ -1,24 +1,23 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import type { PerspectiveCamera } from 'three'
-import { Physics, RigidBody, BallCollider, type RapierRigidBody } from '@react-three/rapier'
+import { Vector3, type PerspectiveCamera } from 'three'
+import { Physics, RigidBody, type RapierRigidBody } from '@react-three/rapier'
 import { RoundedBox } from '@react-three/drei'
 import { useUI } from '../store/store'
 import { playCue } from '../audio/engine'
 import { scrollStore } from '../store/scrollStore'
 
 /**
- * THE LUSION PHYSICS PIT — zero-gravity body playground.
+ * THE LAB — zero-gravity shapes you can pick up and throw.
  *
- * An `@react-three/rapier` world with no gravity:
- *   • 44 glossy cobalt / matte obsidian / chrome bodies (spheres, capsules,
- *     rounded cubes) are pulled toward the viewport center by a custom
- *     impulse field, clustering and colliding in zero-G.
- *   • an invisible kinematic ball glues itself to the smoothed pointer and
- *     scatters everything it touches with real inertia.
+ * A rapier world without gravity: cobalt, matte black and chrome bodies are
+ * drawn toward a resting point beside the text and collide there. The canvas
+ * itself never receives pointer events, so every frame it publishes where each
+ * shape is on screen (`scrollStore.pit.shapes`); Lab.tsx hit-tests presses
+ * against that and sets `pit.held`. The held shape follows the pointer and
+ * keeps its speed when released.
  *
- * Mounted/unmounted as `pitActive` flips, so the solver costs nothing when
- * the user is elsewhere on the page.
+ * Mounted only while the section is on screen.
  */
 
 type BodyKind = 'sphere' | 'capsule' | 'roundcube'
@@ -49,7 +48,7 @@ function matProps(finish: Finish) {
   }
 }
 
-function buildRoster(count: number): BodySpec[] {
+function buildRoster(count: number, startX: number, scale: number): BodySpec[] {
   const specs: BodySpec[] = []
   const finishes: Finish[] = ['cobalt', 'obsidian', 'chrome', 'cobalt']
   const kinds: BodyKind[] = ['sphere', 'capsule', 'roundcube']
@@ -58,14 +57,15 @@ function buildRoster(count: number): BodySpec[] {
     const r = 2 + ((i * 37) % 19) / 9
     const kind = kinds[i % 3]
     const size =
-      kind === 'sphere' ? 0.2 + ((i * 13) % 5) / 25 : kind === 'capsule' ? 0.16 : 0.3
+      scale *
+      (kind === 'sphere' ? 0.24 + ((i * 13) % 5) / 25 : kind === 'capsule' ? 0.19 : 0.32)
     specs.push({
       kind,
       finish: finishes[i % finishes.length],
       pos: [
-        Math.cos(a) * r * 1.25,
-        Math.sin(a * 2.3) * r * 0.8,
-        Math.sin(a) * r,
+        startX + Math.cos(a) * r * 0.8,
+        Math.sin(a * 2.3) * r * 0.6,
+        Math.sin(a) * r * 0.6,
       ],
       size,
       rotation: (i % 7) * 0.75,
@@ -88,70 +88,109 @@ function impactCue(speed: number) {
   })
 }
 
-/**
- * The world. Bodies register themselves into a shared ref list so the
- * gravity loop can apply impulses every frame.
- */
+/** where the shapes gather, as a share of the visible half-width/half-height:
+    right of the text on wide screens, between headline and buttons on tall ones */
+const REST = { wide: { x: 0.45, y: 0.02 }, tall: { x: 0, y: -0.24 } }
+const MAX_THROW = 16
+
+const anchor = new Vector3()
+const point = new Vector3()
+
 function PitWorld() {
   /* fewer solver bodies on small screens — mobile GPUs/CPU first */
   const bodyCount = useMemo(() => {
-    if (typeof navigator === 'undefined') return 44
     const small = window.innerWidth < 768
     const lowCores = (navigator.hardwareConcurrency ?? 8) <= 4
-    return small || lowCores ? 24 : 44
+    return small || lowCores ? 20 : 34
   }, [])
-  const roster = useMemo(() => buildRoster(bodyCount), [bodyCount])
+  const roster = useMemo(
+    () =>
+      window.innerWidth < 900
+        ? buildRoster(bodyCount, 0, window.innerWidth < 600 ? 0.56 : 0.8)
+        : buildRoster(bodyCount, 2.1, 0.86), [bodyCount])
   const bodyRefs = useRef<Array<RapierRigidBody | null>>([])
-  const ballRef = useRef<RapierRigidBody>(null)
+  const scattered = useRef(scrollStore.pit.scatter)
 
-  useFrame(({ camera }, delta) => {
+  useEffect(
+    () => () => {
+      scrollStore.pit.shapes = []
+      scrollStore.pit.held = -1
+    },
+    [],
+  )
+
+  useFrame(({ camera, size }, delta) => {
     const dt = Math.min(delta, 0.05)
+    const cam = camera as PerspectiveCamera
+    const pit = scrollStore.pit
+    const tan = Math.tan((cam.fov * Math.PI) / 360)
+    const halfH = tan * cam.position.z
+    const halfW = halfH * cam.aspect
+    const tall = size.width < 900
+    const rest = tall ? REST.tall : REST.wide
+    anchor.set(rest.x * halfW, cam.position.y + rest.y * halfH, 0)
+    /* narrow screens: pull harder sideways so the cluster fits the width */
+    const pullX = tall ? 9 : 5.2
 
-    /* pointer collider → unprojected plane at z = 0 */
-    const ball = ballRef.current
-    if (ball) {
-      const persp = camera as PerspectiveCamera
-      const dist = 7.6 // CameraRig frame-3 camera distance
-      const halfH = Math.tan((persp.fov * Math.PI) / 360) * dist
-      const halfW = halfH * (persp.aspect || 1)
-      ball.setNextKinematicTranslation({
-        x: scrollStore.pointerLerped.x * halfW,
-        y: scrollStore.pointerLerped.y * halfH,
-        z: 0,
-      })
-    }
+    const toss = scattered.current !== pit.scatter
+    scattered.current = pit.scatter
 
-    /* custom central gravity + cohesion damping */
-    for (const b of bodyRefs.current) {
-      if (!b) continue
+    bodyRefs.current.forEach((b, i) => {
+      if (!b) return
       const t = b.translation()
-      const g = 5.2 // acceleration toward center
-      b.applyImpulse(
+
+      /* publish the on-screen circle; small shapes get a finger-sized target */
+      point.set(t.x, t.y, t.z)
+      const depth = cam.position.distanceTo(point)
+      point.project(cam)
+      const shape = (pit.shapes[i] ??= { x: 0, y: 0, r: 0, depth: 0 })
+      shape.x = (point.x * 0.5 + 0.5) * size.width
+      shape.y = (0.5 - point.y * 0.5) * size.height
+      shape.r = Math.max(((roster[i].size * 1.3) / (tan * depth)) * (size.height / 2), 22)
+      shape.depth = depth
+
+      if (pit.held === i) {
+        /* follow the ray under the pointer, at the depth it was picked up */
+        point
+          .set(scrollStore.pointer.x, scrollStore.pointer.y, 0.5)
+          .unproject(cam)
+          .sub(cam.position)
+          .setLength(depth)
+          .add(cam.position)
+        b.setLinvel(
+          {
+            x: clampAbs((point.x - t.x) * 14, MAX_THROW),
+            y: clampAbs((point.y - t.y) * 14, MAX_THROW),
+            z: -t.z * 3,
+          },
+          true,
+        )
+        return
+      }
+
+      if (toss) {
+        const a = (i / bodyCount) * Math.PI * 2
+        const v = 6 + (i % 5) * 1.4
+        b.setLinvel({ x: Math.cos(a) * v, y: Math.sin(a) * v * 0.7, z: ((i % 3) - 1) * 3 }, true)
+        b.setAngvel({ x: v * 0.4, y: -v * 0.3, z: v * 0.2 }, true)
+        return
+      }
+
+      /* spring back to the resting point; mass-free, so all sizes behave alike */
+      const lv = b.linvel()
+      b.setLinvel(
         {
-          x: clampAbs(-t.x, 8) * g * dt,
-          y: clampAbs(-t.y, 8) * g * dt,
-          z: clampAbs(-t.z, 8) * g * dt,
+          x: (lv.x + clampAbs(anchor.x - t.x, 6) * pullX * dt) * 0.99,
+          y: (lv.y + clampAbs(anchor.y - t.y, 6) * 5.2 * dt) * 0.99,
+          z: (lv.z - clampAbs(t.z, 6) * 7 * dt) * 0.99,
         },
         true,
       )
-      /* gently damp velocities so the cluster stays breathable */
-      const lv = b.linvel()
-      b.setLinvel({ x: lv.x * 0.995, y: lv.y * 0.995, z: lv.z * 0.995 }, true)
-    }
+    })
   })
 
   return (
     <group>
-      {/* invisible kinematic pointer ball */}
-      <RigidBody
-        ref={ballRef}
-        type="kinematicPosition"
-        colliders={false}
-        enabledRotations={[false, false, false]}
-      >
-        <BallCollider args={[1.05]} />
-      </RigidBody>
-
       {roster.map((spec, i) => (
         <RigidBody
           key={i}

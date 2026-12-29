@@ -10,7 +10,6 @@ export type ProjectId = 'job-flow' | 'sudoku-online' | 'naptrip'
 
 export interface Project {
   id: ProjectId
-  index: string
   title: string
   year: string
   tags: string[]
@@ -29,10 +28,9 @@ export interface Project {
 export const PROJECTS: Project[] = [
   {
     id: 'job-flow',
-    index: '01',
     title: 'JobFlow AI',
     year: '2025',
-    tags: ['ai', 'next.js', 'prisma', 'postgres', 'pdf-web'],
+    tags: ['AI', 'Next.js', 'PostgreSQL', 'PDF export'],
     description:
       'Helps you apply for jobs: it adapts your CV and cover letter to each job ad, scores how well you match and tracks every application.',
     tech: ['Next.js 16', 'DeepSeek', 'Gemini', 'OpenRouter', 'SAIA (GWDG)', 'Prisma + Supabase', 'React PDF Engine', 'Tailwind v4', 'TypeScript'],
@@ -49,10 +47,9 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'sudoku-online',
-    index: '02',
     title: 'Co-doku',
     year: '2025',
-    tags: ['realtime', 'websockets', 'webrtc', 'elo-ranks'],
+    tags: ['Real-time', 'WebSockets', 'WebRTC', 'Ranked play'],
     description:
       'Multiplayer Sudoku in the browser: race other players, team up on one board or solve the daily puzzle. Solo games also work offline.',
     tech: ['React 19 + Vite', 'WebSockets', 'WebRTC P2P Voice', 'Supabase Auth & DB', 'Tailwind v4', 'PWA · offline'],
@@ -69,10 +66,9 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'naptrip',
-    index: '03',
     title: 'NapTrip',
     year: '2025',
-    tags: ['expo', 'react-native', 'typescript', 'mobile'],
+    tags: ['Mobile app', 'Expo', 'React Native'],
     description:
       'A travel alarm for phones, built as a prototype: it follows your journey and wakes you before your stop.',
     tech: ['Expo + React Native', 'TypeScript', 'VBB / HAFAS Transit API', 'Expo Location', 'AsyncStorage', 'EAS Build'],

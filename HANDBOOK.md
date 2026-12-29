@@ -261,6 +261,23 @@ src/canvas/ProjectModels.tsx, src/sections/FeaturedWork.tsx, src/components/layo
 - The sound switch lives in the Lab, and in the header while sound is on.
 - The email address appears only in the privacy notice.
 
+### I. Visual and motion pass (2026-12-29)
+
+This replaces whatever older notes say about the preloader, hero blob, cursor, wheel zoom, focus-panel hints and the Lab.
+
+- **Text:** nothing below 14px (13px on phones), no uppercase labels. `.eyebrow` is now a plain small label in the body font.
+- **Width:** `.page-x` sets the gutters and caps content at 1440px. Use it on every section.
+- **Theme:** `utils/theme.ts` reads the device setting; an inline script in `index.html` applies it before the first paint. The Lab and Contact are always dark.
+- **Hero:** the shader blob is gone. The three project objects stand in the empty area above the headline (`scrollStore.heroStage`, measured in `Hero.tsx`) and scroll away with it. `WorkCarousel` cuts between hero and ring, it never tweens across the page.
+- **JobFlow object:** redrawn on the live site's light look. Positions are texture pixels passed through `jfX`/`jfY`, so painted and live parts stay aligned. Change `public/og.jpg` too if it changes again.
+- **Canvas fonts:** use the `... Variable` family names; the scene waits for them. Without the suffix, canvas text silently falls back to a system font.
+- **Bloom:** threshold 0.9, so white surfaces stay crisp. `JF_SHADE` sits just below it.
+- **Motion:** no intro; only the hero headline animates in (0.6s). One magnetic button (hero). One static grain layer (CSS).
+- **Cursor:** the system cursor everywhere, except a "Drag"/"Grab" disc over 3D objects (`data-cursor` with a value).
+- **Details panel:** opening it plays feature 1 after a second. Clicking a feature plays it. Zoom by buttons, pinch or trackpad pinch; the wheel scrolls the page, and leaving the section closes the panel.
+- **Lab:** the canvas publishes each shape's screen circle in `scrollStore.pit.shapes`; `Lab.tsx` hit-tests presses and sets `pit.held`. A non-passive `touchstart` stops the page scrolling only when a finger lands on a shape.
+- **Pausing:** `SceneCanvas` fades out and stops rendering in About and Contact.
+
 ## 5. UPDATE - Featured Work responsive review: models + card consistency (2026-10-22, session 5)
 
 ### A. Review scope

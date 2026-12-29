@@ -1,21 +1,17 @@
 import { useUI } from '../../store/store'
 import { NAV_ITEMS } from '../../data/navigation'
 import { navigateTo } from '../../hooks/useSmoothScroll'
-import Magnetic from '../ui/Magnetic'
 import SoundToggle from '../ui/SoundToggle'
 
 function Monogram() {
   return (
-    <Magnetic strength={0.5} className="pointer-events-auto">
       <a
         href="#hero"
         onClick={(e) => {
           e.preventDefault()
           navigateTo('#hero')
         }}
-        data-cursor-variant="magnetic"
-        data-cursor=""
-        className="flex items-center gap-3"
+        className="pointer-events-auto flex items-center gap-3"
       >
         <span
           className="grid size-10 place-items-center rounded-full bg-accent text-[13px] font-bold text-white no-select"
@@ -24,13 +20,10 @@ function Monogram() {
           TH
         </span>
         <span className="hidden flex-col leading-tight md:flex">
-          <span className="text-[13px] font-semibold tracking-tight">S M Tanvir Hasan Hridoy</span>
-          <span className="eyebrow" style={{ letterSpacing: '0.08em' }}>
-            full-stack developer
-          </span>
+          <span className="text-[0.95rem] font-semibold tracking-tight">S M Tanvir Hasan Hridoy</span>
+          <span className="eyebrow">Full-stack developer</span>
         </span>
       </a>
-    </Magnetic>
   )
 }
 
@@ -38,8 +31,6 @@ function TalkCTA() {
   return (
     <button
       type="button"
-      data-cursor-variant="magnetic"
-      data-cursor=""
       onClick={() => navigateTo('#contact')}
       className="pill pointer-events-auto btn-sweep"
     >
@@ -55,8 +46,6 @@ function MenuButton() {
   return (
     <button
       type="button"
-      data-cursor-variant="magnetic"
-      data-cursor=""
       aria-expanded={menuOpen}
       aria-controls="site-menu"
       onClick={() => setMenuOpen(!menuOpen)}
@@ -93,8 +82,6 @@ function DesktopNav() {
             key={item.target}
             href={item.target}
             aria-current={active ? 'true' : undefined}
-            data-cursor=""
-            data-cursor-variant="magnetic"
             onClick={(e) => {
               e.preventDefault()
               navigateTo(item.target)
@@ -114,7 +101,7 @@ export default function Header() {
   const inLab = useUI((s) => s.currentSection === '#lab')
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-center justify-between p-4 sm:p-5 md:p-7">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 page-x flex items-center justify-between py-4 sm:py-5 md:py-6">
       {/* Glass strip: keeps the nav legible while copy/objects pass underneath.
           The mask fades the glass into the page instead of ending on a bar. */}
       <div

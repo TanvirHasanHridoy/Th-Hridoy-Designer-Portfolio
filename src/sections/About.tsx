@@ -1,47 +1,17 @@
-import { useEffect, useRef } from 'react'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ArrowUpRight } from 'lucide-react'
 import MaskedLines from '../components/ui/MaskedLines'
 import { PROFILE, REPOS, TIMELINE, TOOLS } from '../data/profile'
-
-gsap.registerPlugin(ScrollTrigger)
 
 /**
  * About — who I am, what I'm looking for, the tools behind the projects and a
  * short history. All copy lives in `src/data/profile.ts`.
  */
 export default function About() {
-  const sectionRef = useRef<HTMLElement>(null)
-
-  /* soft reveal as blocks enter the viewport */
-  useEffect(() => {
-    const el = sectionRef.current
-    if (!el) return
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>('[data-about-card]').forEach((card) => {
-        gsap.fromTo(
-          card,
-          { y: 26, autoAlpha: 0 },
-          {
-            y: 0,
-            autoAlpha: 1,
-            duration: 0.7,
-            ease: 'expo.out',
-            scrollTrigger: { trigger: card, start: 'top 88%', once: true },
-          },
-        )
-      })
-    }, el)
-    return () => ctx.revert()
-  }, [])
-
   return (
-    <section ref={sectionRef} id="about" className="relative px-5 py-[14vh] md:px-10">
-      <span className="eyebrow">about</span>
+    <section id="about" className="page-x relative py-[14vh]">
+      <p className="eyebrow">About</p>
       <MaskedLines
         as="h2"
-        start="top 82%"
         lines={['Full-stack developer,', 'based in Chemnitz.']}
         className="display-lg mt-5"
       />
@@ -55,10 +25,7 @@ export default function About() {
           ))}
         </div>
 
-        <aside
-          data-about-card
-          className="self-start rounded-[20px] border border-line p-5 md:col-span-5 md:p-6 lg:col-span-4 lg:col-start-9"
-        >
+        <aside className="self-start border-t border-line pt-5 md:col-span-5 lg:col-span-4 lg:col-start-9">
           <p className="flex items-center gap-2 text-[0.95rem] font-semibold">
             <span className="size-2 rounded-full" style={{ background: '#2ECC71' }} aria-hidden />
             Open to work
@@ -75,8 +42,6 @@ export default function About() {
             href={PROFILE.links.linkedin}
             target="_blank"
             rel="noreferrer"
-            data-cursor=""
-            data-cursor-variant="magnetic"
             className="pill btn-blank mt-5"
           >
             LinkedIn
@@ -111,8 +76,6 @@ export default function About() {
                     href={repo.href}
                     target="_blank"
                     rel="noreferrer"
-                    data-cursor="CODE"
-                    data-cursor-variant="magnetic"
                     className="group block py-3 text-[0.95rem] leading-snug"
                   >
                     <span className="flex items-center gap-1.5 font-semibold transition-colors group-hover:text-accent-ink">

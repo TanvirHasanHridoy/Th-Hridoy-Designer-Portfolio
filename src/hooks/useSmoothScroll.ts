@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, type RefObject } from 'react'
 import Lenis from 'lenis'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -34,12 +34,8 @@ export function navigateTo(target: string): void {
 /**
  * Wires Lenis into both the gsap.ticker (single render clock shared with
  * every useFrame in the WebGL canvas) and the ScrollTrigger update cycle.
- *
- * @param locked when true (e.g. preloader / modal), scrolling is frozen.
  */
-export function useSmoothScroll(locked: boolean): void {
-  const instanceRef = useRef<Lenis | null>(null)
-
+export function useSmoothScroll(): void {
   useEffect(() => {
     /* honor prefers-reduced-motion: no smoothing, no wheel hijack */
     const reduce = prefersReducedMotion()
@@ -49,7 +45,6 @@ export function useSmoothScroll(locked: boolean): void {
       syncTouch: false,
     })
     lenisRef.current = lenis
-    instanceRef.current = lenis
 
     const removePointer = initPointerTracking()
 
@@ -78,15 +73,7 @@ export function useSmoothScroll(locked: boolean): void {
       gsap.ticker.lagSmoothing(true)
       removePointer()
       lenis.destroy()
-      instanceRef.current = null
       lenisRef.current = null
     }
   }, [])
-
-  useEffect(() => {
-    const lenis = instanceRef.current
-    if (!lenis) return
-    if (locked) lenis.stop()
-    else lenis.start()
-  }, [locked])
 }

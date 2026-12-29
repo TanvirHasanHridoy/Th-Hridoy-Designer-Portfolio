@@ -13,8 +13,8 @@ import { useUI } from '../store/store'
  * PROJECT OBJECTS — the project carousel itself. The three flagship builds
  * appear as standalone, perpetually animating 3D objects (no cards, no
  * slabs), each modelled on its product's real visual language:
- *   • JobFlow    — the dark-violet Career Suite app window (workflow guide
- *                  01–04, engine badge, ATS match gauge, skill chips)
+ *   • JobFlow    — the light app window: a job ad, what it asks for against
+ *                  the profile, a match score, the pipeline and the CV sheet
  *   • Co-doku    — the live "Nordic dark" game: split-bolt brand bar, race
  *                  bars, your board + a rival's, tool panel + keypad, mana
  *                  reactor and the Daily Challenge streak card
@@ -49,11 +49,18 @@ const ACCENT = '#1A2FFB'
 const INK = '#F0F1FA'
 const CYAN = '#66FCF1' /* NapTrip's dark-theme glow color */
 const ALARM = '#FF4E64'
-/* JobFlow's career-suite identity (job-flow.devhridoy.site) */
-const VIOLET = '#8B7CFF'
-const VIOLET_D = '#7C5CFF'
-const CYAN2 = '#22D3EE'
-const TXT = '#ECEBFF'
+/* JobFlow's palette, from job-flow.devhridoy.site */
+const JF = {
+  page: '#F6F8FC',
+  card: '#FFFFFF',
+  line: '#E3E7EF',
+  ink: '#111827',
+  body: '#4B5563',
+  indigo: '#4F46E5',
+  mark: '#DCE0FD',
+} as const
+/** white surfaces sit just under the bloom threshold, so they stay crisp */
+const JF_SHADE = '#F4F5F9'
 /* NapTrip night-pod palette */
 const MINT = '#9FF7E4'
 const CREAM = '#F2EEDC'
@@ -74,10 +81,11 @@ function makeTex(w: number, h: number, paint: (g: CanvasRenderingContext2D) => v
   return t
 }
 
-const MONO = (px: number, w = 500) => `${w} ${px}px "JetBrains Mono", ui-monospace, monospace`
-const SYNE = (px: number, w = 700) => `${w} ${px}px "Syne", system-ui, sans-serif`
-const JAK = (px: number, w = 700) => `${w} ${px}px "Plus Jakarta Sans", system-ui, sans-serif`
+const MONO = (px: number, w = 500) => `${w} ${px}px "JetBrains Mono Variable", ui-monospace, monospace`
+const SYNE = (px: number, w = 700) => `${w} ${px}px "Syne Variable", system-ui, sans-serif`
+const JAK = (px: number, w = 700) => `${w} ${px}px "Plus Jakarta Sans Variable", system-ui, sans-serif`
 
+const TAU = Math.PI * 2
 const reduced = prefersReducedMotion
 
 export interface ModelProps {
@@ -93,27 +101,6 @@ export interface ModelProps {
  *   • clicking a row fires `scrollStore.modelAction` — models run one slice
  *     of their demo choreography (named per-model actions)                     */
 export type HotspotAnchors = Array<[number, number, number, number]> // x, y, z, ringR
-
-/* JobFlow workflow-guide row centres in the suite-window's local space
-   (the rows are baked into suiteTexture: 01–04 at y 272 + i·224 px) */
-const JOBFLOW_ROW_Y = [0.85, 0.3626, -0.126, -0.614]
-
-/* the on-app kanban board's four column centres (suite-texture local space) */
-const JOBFLOW_BOARD_Y = -1.104
-const JOBFLOW_COL_X = [-0.752, -0.262, 0.228, 0.718]
-
-/* ATS gauge centre, mapped from the suite texture's (820, 386) card */
-const JOBFLOW_GAUGE: [number, number] = [0.6616, 0.6841]
-
-/* the five feature anchors; app features (0/3/4) live in the panel's rotated
-   space, while the chips + CV sheet stay in the root's space */
-const JOBFLOW_ANCHORS: HotspotAnchors = [
-  [JOBFLOW_GAUGE[0], JOBFLOW_GAUGE[1], 0.12, 0.4], // ATS match gauge on the app
-  [1.58, 0.02, 0.24, 0.6], // skill-classification chip cascade
-  [-1.74, -0.12, 0.46, 0.72], // live CV sheet — DIN 5008 templates
-  [0, JOBFLOW_BOARD_Y, 0.14, 0.52], // mini kanban board on the app
-  [JOBFLOW_GAUGE[0], 0.163, 0.12, 0.31], // PDF export button on the app
-]
 
 const AFDUR: Record<string, number> = {
   score: 2.6,
@@ -138,12 +125,15 @@ function HotspotRing({
   feature,
   only,
   color = ACCENT,
+  solid = false,
 }: {
   anchors: HotspotAnchors
   feature: () => number
   /** restrict this ring to a subset of feature indices (split anchor spaces) */
   only?: number[]
   color?: string
+  /** draw plain instead of glowing, for objects with light surfaces */
+  solid?: boolean
 }) {
   const ref = useRef<THREE.Group>(null)
   const ringMat = useRef<THREE.MeshBasicMaterial>(null)
@@ -199,7 +189,7 @@ function HotspotRing({
           toneMapped={false}
           depthWrite={false}
           depthTest={false}
-          blending={THREE.AdditiveBlending}
+          blending={solid ? THREE.NormalBlending : THREE.AdditiveBlending}
         />
       </mesh>
       {/* bright core makes the exact target point unambiguous */}
@@ -207,7 +197,7 @@ function HotspotRing({
         <circleGeometry args={[0.085, 24]} />
         <meshBasicMaterial
           ref={dotMat}
-          color="#FFFFFF"
+          color={solid ? color : '#FFFFFF'}
           transparent
           opacity={0}
           toneMapped={false}
@@ -222,286 +212,7 @@ function HotspotRing({
 /* action timelines shared by the models */
 type ActT = Record<string, number>
 
-/* =============================================================== JobFlow AI
- * Rebuilt on job-flow.devhridoy.site's real look: a dark-violet "career
- * suite" app window — J logo mark, AI engine badge, the numbered
- * 01–04 workflow guide, ATS match gauge, skill-classification chips.      */
-const suiteTexture = () =>
-  makeTex(1024, 1400, (g) => {
-    g.fillStyle = '#151128'
-    g.fillRect(0, 0, 1024, 1400)
-    g.strokeStyle = '#3E3370'
-    g.lineWidth = 4
-    g.beginPath()
-    g.roundRect(10, 10, 1004, 1380, 34)
-    g.stroke()
-
-    /* header — J logo tile + JobFlow AI wordmark + engine badge */
-    const jGrad = g.createLinearGradient(56, 44, 148, 136)
-    jGrad.addColorStop(0, '#8B5CF6')
-    jGrad.addColorStop(1, '#6D28D9')
-    g.fillStyle = jGrad
-    g.beginPath()
-    g.roundRect(56, 44, 92, 92, 24)
-    g.fill()
-    g.fillStyle = '#FFF'
-    g.font = SYNE(56)
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.fillText('J', 102, 92)
-    g.textAlign = 'left'
-    g.fillStyle = TXT
-    g.font = JAK(54, 700)
-    g.fillText('JobFlow', 176, 74)
-    /* "AI" chip next to the wordmark */
-    g.fillStyle = TXT
-    g.font = JAK(54, 700)
-    const wfW = g.measureText('JobFlow').width
-    g.strokeStyle = VIOLET
-    g.lineWidth = 4
-    g.beginPath()
-    g.roundRect(176 + wfW + 22, 44, 72, 72, 18)
-    g.stroke()
-    g.fillStyle = VIOLET
-    g.font = JAK(40, 700)
-    g.textAlign = 'center'
-    g.fillText('AI', 176 + wfW + 58, 84)
-    g.textAlign = 'left'
-
-    /* AI engine pill (top right) */
-    g.fillStyle = 'rgba(124,92,255,.14)'
-    g.beginPath()
-    g.roundRect(560, 54, 408, 66, 33)
-    g.fill()
-    g.strokeStyle = 'rgba(139,124,255,.55)'
-    g.lineWidth = 3
-    g.stroke()
-    g.fillStyle = VIOLET
-    g.font = JAK(40, 700)
-    g.textAlign = 'center'
-    g.fillText('✦', 604, 92)
-    g.fillStyle = '#B7A9FF'
-    g.font = MONO(26)
-    g.fillText('MULTI-MODEL AI', 792, 94)
-    g.textAlign = 'left'
-
-    g.strokeStyle = 'rgba(236,235,255,.09)'
-    g.lineWidth = 3
-    g.beginPath()
-    g.moveTo(56, 176)
-    g.lineTo(968, 176)
-    g.stroke()
-
-    /* workflow guide — the site's numbered 01–04 cards as a column */
-    g.fillStyle = VIOLET
-    g.font = MONO(26)
-    g.fillText('WORKFLOW GUIDE', 56, 226)
-
-    const steps: Array<{ n: string; t: string; s: string; c1: string; c2: string }> = [
-      { n: '01', t: 'Build Persona Vault', s: 'linkedin · github import', c1: '#8B5CF6', c2: '#6366F1' },
-      { n: '02', t: 'Target & Tailor', s: 'jd paste · din 5008 · ats', c1: '#7C5CFF', c2: '#5B4FE8' },
-      { n: '03', t: 'Polish & Style Live', s: 'star bullets · palettes', c1: '#A78BFA', c2: '#7C3AED' },
-      { n: '04', t: 'Export, Outreach, Track', s: 'vector pdf · kanban', c1: '#10B981', c2: '#059669' },
-    ]
-    steps.forEach((st, i) => {
-      const y = 272 + i * 224
-      const ic = g.createLinearGradient(56, y, 132, y + 76)
-      ic.addColorStop(0, st.c1)
-      ic.addColorStop(1, st.c2)
-      g.fillStyle = ic
-      g.beginPath()
-      g.roundRect(56, y, 76, 76, 18)
-      g.fill()
-      /* tiny white glyph per step: layers / bullseye / palette / send */
-      g.strokeStyle = '#FFF'
-      g.lineWidth = 5
-      g.beginPath()
-      if (i === 0) {
-        g.arc(94, y + 38, 15, 0, Math.PI * 2)
-        g.stroke()
-        g.beginPath()
-        g.arc(94, y + 38, 7, 0, Math.PI * 2)
-        g.stroke()
-      } else if (i === 1) {
-        g.arc(94, y + 38, 16, 0, Math.PI * 2)
-        g.stroke()
-        g.moveTo(94, y + 26)
-        g.lineTo(94, y + 50)
-        g.moveTo(82, y + 38)
-        g.lineTo(106, y + 38)
-        g.stroke()
-      } else if (i === 2) {
-        g.moveTo(94, y + 20)
-        g.lineTo(94, y + 56)
-        g.moveTo(80, y + 28)
-        g.lineTo(108, y + 28)
-        g.moveTo(80, y + 48)
-        g.lineTo(108, y + 48)
-        g.stroke()
-      } else {
-        g.arc(94, y + 38, 15, 0, Math.PI * 2)
-        g.stroke()
-        g.fillStyle = '#FFF'
-        g.beginPath()
-        g.arc(94, y + 38, 6, 0, Math.PI * 2)
-        g.fill()
-      }
-      g.fillStyle = VIOLET
-      g.font = SYNE(54)
-      g.fillText(st.n, 156, y + 12)
-      g.fillStyle = TXT
-      g.font = JAK(34, 700)
-      g.fillText(st.t, 156, y + 62)
-      g.fillStyle = 'rgba(236,235,255,.42)'
-      g.font = MONO(21)
-      g.fillText(st.s, 158, y + 104)
-      if (i < 3) {
-        g.strokeStyle = 'rgba(236,235,255,.06)'
-        g.lineWidth = 2
-        g.beginPath()
-        g.moveTo(56, y + 158)
-        g.lineTo(640, y + 158)
-        g.stroke()
-      }
-    })
-
-    /* ATS match card — the score lives on the application surface, not in a
-       separately spinning badge. The 3D gauge + needle sit on this card. */
-    g.fillStyle = 'rgba(124,92,255,.07)'
-    g.beginPath()
-    g.roundRect(672, 210, 296, 352, 28)
-    g.fill()
-    g.strokeStyle = 'rgba(139,124,255,.32)'
-    g.lineWidth = 3
-    g.stroke()
-    g.fillStyle = VIOLET
-    g.font = MONO(22)
-    g.textAlign = 'center'
-    g.fillText('ATS MATCH', 820, 230)
-    g.fillStyle = 'rgba(236,235,255,.42)'
-    g.font = MONO(15)
-    g.fillText('DETERMINISTIC · 100% AUDITABLE', 820, 540)
-
-    /* PDF export button — a distinct target for the vector-PDF feature */
-    g.fillStyle = 'rgba(16,185,129,.1)'
-    g.beginPath()
-    g.roundRect(672, 584, 296, 82, 22)
-    g.fill()
-    g.strokeStyle = 'rgba(16,185,129,.4)'
-    g.lineWidth = 3
-    g.stroke()
-    g.strokeStyle = '#6EE7B7'
-    g.lineWidth = 4
-    g.beginPath()
-    g.roundRect(700, 604, 34, 42, 5)
-    g.stroke()
-    g.beginPath()
-    g.moveTo(708, 618)
-    g.lineTo(726, 618)
-    g.moveTo(708, 628)
-    g.lineTo(726, 628)
-    g.moveTo(708, 638)
-    g.lineTo(720, 638)
-    g.stroke()
-    g.textAlign = 'left'
-    g.fillStyle = '#6EE7B7'
-    g.font = MONO(20)
-    g.fillText('PDF EXPORT', 752, 628)
-    g.fillStyle = 'rgba(236,235,255,.38)'
-    g.font = MONO(14)
-    g.fillText('VECTOR · DIN 5008', 752, 654)
-
-    /* small live kanban board — four columns from the real application */
-    g.fillStyle = VIOLET
-    g.font = MONO(24)
-    g.fillText('APPLICATION PIPELINE', 56, 1092)
-    g.fillStyle = 'rgba(236,235,255,.34)'
-    g.font = MONO(16)
-    g.textAlign = 'right'
-    g.fillText('LIVE BOARD', 968, 1092)
-    g.textAlign = 'left'
-
-    const columns = [
-      { label: 'SAVED / TAILORED', count: '16', color: '#8B5CF6', role: 'Software Engineer', meta: 'Mönneke · 9d', match: '92%' },
-      { label: 'APPLIED', count: '05', color: '#5B8CFF', role: 'Full-stack Dev', meta: 'Sopra · 21d', match: '68%' },
-      { label: 'INTERVIEW', count: '00', color: '#A78BFA', role: '', meta: '', match: '' },
-      { label: 'OFFER', count: '02', color: '#10B981', role: 'Frontend Dev', meta: 'SC Media · 31d', match: '81%' },
-    ]
-    columns.forEach((col, i) => {
-      const x = 56 + i * 228
-      const y = 1118
-      const w = 212
-      const h = 178
-      g.fillStyle = 'rgba(236,235,255,.035)'
-      g.beginPath()
-      g.roundRect(x, y, w, h, 16)
-      g.fill()
-      g.strokeStyle = 'rgba(236,235,255,.08)'
-      g.lineWidth = 2
-      g.stroke()
-      /* column title + count */
-      g.fillStyle = col.color
-      g.font = MONO(15)
-      g.fillText(col.label, x + 12, y + 24)
-      g.fillStyle = 'rgba(236,235,255,.08)'
-      g.beginPath()
-      g.roundRect(x + w - 44, y + 10, 32, 21, 10)
-      g.fill()
-      g.fillStyle = 'rgba(236,235,255,.55)'
-      g.font = MONO(12)
-      g.textAlign = 'center'
-      g.fillText(col.count, x + w - 28, y + 21)
-      g.textAlign = 'left'
-      if (!col.role) {
-        /* empty interview column: dashed drop target */
-        g.strokeStyle = 'rgba(236,235,255,.13)'
-        g.setLineDash([6, 6])
-        g.beginPath()
-        g.roundRect(x + 10, y + 48, w - 20, 92, 12)
-        g.stroke()
-        g.setLineDash([])
-        g.fillStyle = 'rgba(236,235,255,.24)'
-        g.font = MONO(13)
-        g.textAlign = 'center'
-        g.fillText('AWAITING LOOP', x + w / 2, y + 96)
-        g.textAlign = 'left'
-        return
-      }
-      /* mini application card */
-      g.fillStyle = '#1D1838'
-      g.beginPath()
-      g.roundRect(x + 10, y + 48, w - 20, 92, 12)
-      g.fill()
-      g.strokeStyle = 'rgba(139,124,255,.2)'
-      g.lineWidth = 2
-      g.stroke()
-      g.fillStyle = col.color
-      g.beginPath()
-      g.roundRect(x + 20, y + 59, 28, 28, 8)
-      g.fill()
-      g.fillStyle = '#FFF'
-      g.font = MONO(11)
-      g.textAlign = 'center'
-      g.fillText('EN', x + 34, y + 73)
-      g.fillStyle = '#6EE7B7'
-      g.font = MONO(15)
-      g.textAlign = 'right'
-      g.fillText(col.match, x + w - 20, y + 73)
-      g.textAlign = 'left'
-      g.fillStyle = TXT
-      g.font = JAK(16, 700)
-      g.fillText(col.role, x + 20, y + 103)
-      g.fillStyle = 'rgba(236,235,255,.38)'
-      g.font = MONO(12)
-      g.fillText(col.meta, x + 20, y + 123)
-    })
-
-    g.fillStyle = 'rgba(236,235,255,.34)'
-    g.font = MONO(20)
-    g.fillText('NEXT.JS 16 · MULTI-MODEL AI · PRISMA · SUPABASE · REACT-PDF', 56, 1360)
-  })
-
-/** soft radial glow sprite (violet for the suite, moonlit indigo for the pod) */
+/** soft radial glow sprite (shadow under the CV window, moonlight on the pod) */
 const glowTex = (inner: string, outer: string) =>
   makeTex(512, 512, (g) => {
     const rad = g.createRadialGradient(256, 256, 30, 256, 256, 248)
@@ -511,167 +222,309 @@ const glowTex = (inner: string, outer: string) =>
     g.fillRect(0, 0, 512, 512)
   })
 
-const chipTexOf = (label: string, color: string, text = INK) =>
-  makeTex(512, 168, (g) => {
-    g.clearRect(0, 0, 512, 168)
-    g.fillStyle = color
-    g.beginPath()
-    g.roundRect(6, 6, 500, 156, 82)
-    g.fill()
-    g.strokeStyle = 'rgba(255,255,255,.22)'
+/* =============================================================== JobFlow AI
+ * Drawn on job-flow.devhridoy.site's look: white cards on a pale page, indigo
+ * accents, ink text. The window tells the site's own story: a job ad with its
+ * key phrases marked, what the job asks for against the profile, and the
+ * application moving from Tailored to Offer. "Alex Sample" and "Northwind
+ * Mobility" are the made-up people the product's own site uses.
+ *
+ * Everything is laid out in the window texture's pixels (1024 × 1400); `jfX`
+ * and `jfY` turn those into the window's local units, so the live parts (score,
+ * status pills, moving card) always sit exactly on the painted ones.          */
+const JF_W = 2.2
+const JF_H = 3.05
+const jfX = (px: number) => (px / 1024 - 0.5) * JF_W
+const jfY = (py: number) => (0.5 - py / 1400) * JF_H
+const jfS = (px: number) => (px / 1024) * JF_W
+
+const JF_ROWS = [
+  { need: 'accessible interfaces', status: 'Met' },
+  { need: 'React and TypeScript', status: 'Met' },
+  { need: 'leading other engineers', status: 'Related' },
+  { need: 'GraphQL', status: 'Missing' },
+] as const
+const JF_STATUS = {
+  Met: { bg: '#DDF3E8', ink: '#04684C', mark: '✓' },
+  Related: { bg: '#FCEBCB', ink: '#8A4B08', mark: '⇄' },
+  Missing: { bg: '#FDE0E5', ink: '#B3123A', mark: '✕' },
+} as const
+const JF_SCORE = 78
+
+/* pixel positions shared by the painting and the live parts */
+const JF_ROW_PX = (i: number) => 690 + i * 84
+const JF_PILL_X = 868
+const JF_GAUGE_PX: [number, number] = [884, 572]
+const JF_COL_PX = (i: number) => 56 + i * 232 + 108
+const JF_CARD_PX = 1178
+const JF_BUTTON_PX: [number, number] = [232, 1318]
+
+const JOBFLOW_ANCHORS: HotspotAnchors = [
+  [jfX(JF_GAUGE_PX[0]), jfY(JF_GAUGE_PX[1]), 0.14, 0.4], // match score
+  [jfX(JF_PILL_X), jfY(816), 0.14, 0.5], // met / related / missing
+  [-1.72, -0.1, 0.5, 0.74], // the CV sheet
+  [0, jfY(JF_CARD_PX), 0.14, 0.52], // the pipeline
+  [jfX(JF_BUTTON_PX[0]), jfY(JF_BUTTON_PX[1]), 0.14, 0.42], // Download PDF
+]
+
+const jfRound = (
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  fill: string,
+  stroke?: string,
+) => {
+  g.beginPath()
+  g.roundRect(x, y, w, h, r)
+  g.fillStyle = fill
+  g.fill()
+  if (stroke) {
+    g.strokeStyle = stroke
     g.lineWidth = 3
-    if (color === '#26223B') {
-      g.strokeStyle = '#4A4763'
-      g.stroke()
-    }
-    g.fillStyle = text
-    g.font = MONO(46)
+    g.stroke()
+  }
+}
+
+/** one line of text with some phrases sitting on an indigo highlight */
+const jfMarked = (
+  g: CanvasRenderingContext2D,
+  parts: Array<[text: string, marked?: boolean]>,
+  x: number,
+  y: number,
+  px: number,
+) => {
+  let cx = x
+  for (const [text, marked] of parts) {
+    g.font = JAK(px, marked ? 700 : 500)
+    const w = g.measureText(text).width
+    if (marked) jfRound(g, cx - 5, y - px * 0.72, w + 10, px * 1.36, 8, JF.mark)
+    g.fillStyle = marked ? JF.ink : JF.body
+    g.fillText(text, cx, y)
+    cx += w
+  }
+}
+
+/* the product's "JF" monogram, from its own icon */
+const JF_LOGO =
+  'M28 0h50v48h45v22H78v17a39 39 0 0 1-78 0v-8h22v8a17 17 0 0 0 34 0V22H28zM89 0h45v22H89z'
+
+const suiteTexture = () =>
+  makeTex(1024, 1400, (g) => {
+    g.fillStyle = JF.page
+    g.fillRect(0, 0, 1024, 1400)
+    g.textBaseline = 'middle'
+
+    /* header */
+    jfRound(g, 56, 44, 84, 84, 19, JF.indigo)
+    g.save()
+    g.translate(56 + (21 / 176) * 84, 44 + (25 / 176) * 84)
+    g.scale(84 / 176, 84 / 176)
+    g.fillStyle = '#FFFFFF'
+    g.fill(new Path2D(JF_LOGO))
+    g.restore()
+    g.fillStyle = JF.ink
+    g.font = JAK(46, 700)
+    g.fillText('JobFlow AI', 164, 88)
+
+    /* the job ad */
+    jfRound(g, 56, 168, 912, 292, 26, JF.card, JF.line)
+    g.fillStyle = JF.ink
+    g.font = JAK(42, 700)
+    g.fillText('Frontend Engineer', 92, 222)
+    g.fillStyle = JF.body
+    g.font = JAK(29, 500)
+    g.fillText('Northwind Mobility, Berlin', 92, 270)
+    jfMarked(g, [['You care about '], ['accessible interfaces', true], [', are fluent']], 92, 328, 32)
+    jfMarked(g, [['in '], ['React and TypeScript', true], [', and enjoy '], ['leading', true]], 92, 376, 32)
+    jfMarked(g, [['other engineers', true], ['. '], ['GraphQL', true], [' is a plus.']], 92, 424, 32)
+
+    /* what the job asks for */
+    jfRound(g, 56, 488, 912, 512, 26, JF.card, JF.line)
+    g.fillStyle = JF.ink
+    g.font = JAK(38, 700)
+    g.fillText('What the job asks for', 92, 550)
+    g.fillStyle = JF.body
+    g.font = JAK(29, 500)
+    g.fillText('Compared with Alex’s profile', 92, 598)
+    JF_ROWS.forEach((row, i) => {
+      const y = JF_ROW_PX(i)
+      g.fillStyle = JF.line
+      g.fillRect(92, y - 43, 840, 2)
+      g.fillStyle = JF.ink
+      g.font = JAK(33, 600)
+      g.fillText(row.need, 92, y)
+    })
+
+    /* application pipeline: one card walks through these */
+    ;['Tailored', 'Applied', 'Interviewing', 'Offer'].forEach((label, i) => {
+      const x = 56 + i * 232
+      jfRound(g, x, 1028, 216, 218, 20, '#EEF1F7')
+      g.fillStyle = JF.ink
+      g.font = JAK(27, 700)
+      g.fillText(label, x + 18, 1064)
+      g.setLineDash([9, 9])
+      jfRound(g, x + 12, 1108, 192, 124, 14, 'rgba(255,255,255,.35)', '#CDD4E1')
+      g.setLineDash([])
+    })
+
+    /* download */
+    jfRound(g, 56, 1272, 352, 92, 24, JF.indigo)
+    g.fillStyle = '#FFFFFF'
+    g.font = JAK(34, 700)
+    g.textAlign = 'center'
+    g.fillText('Download PDF', 232, 1319)
+    g.textAlign = 'left'
+    g.fillStyle = JF.body
+    g.font = JAK(28, 500)
+    g.fillText('CV and cover letter, A4', 440, 1319)
+  })
+
+const jfPillTexture = (status: keyof typeof JF_STATUS) =>
+  makeTex(320, 112, (g) => {
+    const s = JF_STATUS[status]
+    g.clearRect(0, 0, 320, 112)
+    jfRound(g, 4, 4, 312, 104, 28, s.bg)
+    g.fillStyle = s.ink
+    g.font = JAK(52, 700)
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.fillText(label, 256, 90)
+    g.fillText(`${s.mark} ${status}`, 160, 59)
+  })
+
+const jfCardTexture = () =>
+  makeTex(400, 256, (g) => {
+    g.clearRect(0, 0, 400, 256)
+    jfRound(g, 6, 6, 388, 244, 28, JF.card, JF.indigo)
+    g.textBaseline = 'middle'
+    g.fillStyle = JF.ink
+    g.font = JAK(50, 700)
+    g.fillText('Frontend', 32, 70)
+    g.fillText('Engineer', 32, 126)
+    g.fillStyle = JF.body
+    g.font = JAK(40, 500)
+    g.fillText('Northwind', 32, 192)
+  })
+
+/** the CV the app writes: rewritten bullets, and one claim held up for checking */
+const jfCvTexture = () =>
+  makeTex(768, 1040, (g) => {
+    g.fillStyle = JF.card
+    g.fillRect(0, 0, 768, 1040)
+    g.textBaseline = 'middle'
+    g.fillStyle = JF.ink
+    g.font = JAK(56, 700)
+    g.fillText('Alex Sample', 60, 92)
+    g.fillStyle = JF.body
+    g.font = JAK(32, 500)
+    g.fillText('Frontend Engineer', 60, 146)
+    const heading = (text: string, y: number) => {
+      g.fillStyle = JF.ink
+      g.font = JAK(32, 700)
+      g.fillText(text, 60, y)
+      g.fillStyle = JF.line
+      g.fillRect(60, y + 28, 648, 3)
+    }
+    heading('Work experience', 226)
+    g.fillStyle = JF.ink
+    g.font = JAK(28, 700)
+    g.fillText('Acme Freight', 60, 294)
+    g.fillStyle = JF.body
+    g.font = JAK(26, 500)
+    g.textAlign = 'right'
+    g.fillText('2022 to present', 708, 294)
+    g.textAlign = 'left'
+    const dot = (y: number) => {
+      g.fillStyle = JF.body
+      g.beginPath()
+      g.arc(68, y, 5, 0, TAU)
+      g.fill()
+    }
+    dot(348)
+    jfMarked(g, [['Built an '], ['accessible', true], [' booking '], ['interface', true]], 92, 348, 28)
+    jfMarked(g, [['with full keyboard support']], 92, 392, 28)
+    dot(446)
+    jfMarked(g, [['Moved a jQuery codebase to']], 92, 446, 28)
+    jfMarked(g, [['React and TypeScript', true]], 92, 490, 28)
+    dot(544)
+    jfRound(g, 87, 524, 62, 40, 8, JF_STATUS.Related.bg)
+    jfMarked(g, [['Led the onboarding of two new ']], 92, 544, 28)
+    jfMarked(g, [['engineers', true]], 92, 588, 28)
+    jfRound(g, 60, 632, 648, 132, 20, JF_STATUS.Related.bg)
+    g.fillStyle = JF_STATUS.Related.ink
+    g.font = JAK(27, 600)
+    g.fillText('“Led” goes further than your profile,', 86, 678)
+    g.fillText('which says “helped”. Keep it?', 86, 718)
+    heading('Skills', 836)
+    jfMarked(g, [['React and TypeScript', true], [', testing,']], 65, 902, 28)
+    jfMarked(g, [['accessibility', true], [', design systems']], 65, 948, 28)
   })
 
 const JOBFLOW_DEMO = 5.4
+/** seconds between one status pill landing and the next */
+const JF_PILL_STEP = 0.5
 
 function JobFlowModel({ hovering, pulse, feature }: ModelProps) {
   const panel = useRef<THREE.Group>(null)
   const scan = useRef<THREE.Mesh>(null)
-  const badge = useRef<THREE.Group>(null)
-  const chips = useRef<THREE.Group>(null)
-  const kanban = useRef<THREE.Group>(null)
-  /* workflow-loop parts: live CV sheet, row highlight band, tick badges, ATS needle */
+  const rowHi = useRef<THREE.Mesh>(null)
+  const pills = useRef<THREE.Group>(null)
+  const gauge = useRef<THREE.Group>(null)
+  const card = useRef<THREE.Mesh>(null)
+  const button = useRef<THREE.Mesh>(null)
   const cv = useRef<THREE.Group>(null)
   const cvScan = useRef<THREE.Mesh>(null)
-  const rowHi = useRef<THREE.Mesh>(null)
-  const ticks = useRef<THREE.Group>(null)
-  const needle = useRef<THREE.Group>(null)
   const t = useRef(0)
   const demo = useRef(0)
-  const chipShow = useRef(0)
+  const score = useRef(JF_SCORE)
+  const drawnScore = useRef(-1)
   const lastPulse = useRef(pulse())
-  /* per-feature action timers (panel row clicks → targeted demo slices) */
+  /* per-feature action timers (panel row clicks → one part of the story) */
   const act: ActT = useRef<ActT>({ score: 0, chips: 0, doc: 0, kanban: 0, pdf: 0 }).current
   const lastAct = useRef(scrollStore.modelAction.n)
 
-  const suiteTex = useMemo(() => suiteTexture(), [])
-  const glow = useMemo(() => glowTex('rgba(124,92,255,.34)', 'rgba(124,92,255,0)'), [])
-  const chipTex = useMemo(
-    () => [
-      chipTexOf('EXACT', VIOLET_D),
-      chipTexOf('ADJACENT', '#5B4FE8'),
-      chipTexOf('MISSING', '#26223B', '#B9B7D3'),
-    ],
-    [],
-  )
-  const scoreTex = useMemo(
-    () => makeTex(512, 512, (g) => {
-      g.clearRect(0, 0, 512, 512)
-      g.fillStyle = '#161326'
-      g.beginPath()
-      g.arc(256, 256, 250, 0, Math.PI * 2)
-      g.fill()
-      g.strokeStyle = '#4A3D96'
-      g.lineWidth = 10
-      g.beginPath()
-      g.arc(256, 256, 236, 0, Math.PI * 2)
-      g.stroke()
-      g.fillStyle = TXT
-      g.font = SYNE(200)
-      g.textAlign = 'center'
-      g.textBaseline = 'middle'
-      g.fillText('92', 256, 240)
-      g.fillStyle = CYAN2
-      g.font = MONO(30)
-      g.fillText('MATCH SCORE', 256, 424)
+  const tex = useMemo(
+    () => ({
+      suite: suiteTexture(),
+      cv: jfCvTexture(),
+      card: jfCardTexture(),
+      pills: JF_ROWS.map((row) => jfPillTexture(row.status)),
+      shadow: glowTex('rgba(30,27,75,.4)', 'rgba(30,27,75,0)'),
+      score: makeTex(256, 256, () => undefined),
     }),
     [],
   )
-
-  /* the CV sheet the suite produces — cream paper, real document rhythm */
-  const cvTex = useMemo(
-    () =>
-      makeTex(640, 840, (g) => {
-        g.fillStyle = '#F7F3E8'
-        g.fillRect(0, 0, 640, 840)
-        g.fillStyle = VIOLET_D
-        g.fillRect(0, 0, 16, 840)
-        g.fillStyle = '#181428'
-        g.font = JAK(38, 800)
-        g.textAlign = 'left'
-        g.textBaseline = 'middle'
-        g.fillText('S M TANVIR', 46, 74)
-        g.fillText('HASAN HRIDOY', 46, 118)
-        g.fillStyle = '#6B6480'
-        g.font = MONO(19)
-        g.fillText('FULL-STACK DEVELOPER · CHEMNITZ', 46, 158)
-        /* ATS stamp */
-        g.fillStyle = VIOLET_D
-        g.beginPath()
-        g.roundRect(486, 54, 112, 54, 14)
-        g.fill()
-        g.fillStyle = '#FFF'
-        g.font = MONO(26)
-        g.textAlign = 'center'
-        g.fillText('ATS 92', 542, 82)
-        g.textAlign = 'left'
-        /* rule + section blocks */
-        const section = (label: string, y: number, lines: number) => {
-          g.fillStyle = '#181428'
-          g.font = MONO(18)
-          g.fillText(label, 46, y)
-          g.fillStyle = 'rgba(24,20,40,.16)'
-          g.fillRect(46, y + 14, 548, 2)
-          for (let i = 0; i < lines; i += 1) {
-            const w = i % 3 === 2 ? 340 : 520
-            g.fillStyle = 'rgba(24,20,40,.34)'
-            g.beginPath()
-            g.roundRect(46, y + 34 + i * 22, w, 7, 4)
-            g.fill()
-          }
-        }
-        section('EXPERIENCE', 226, 4)
-        section('TARGET ROLE · ATS MATRIX', 356, 5)
-        section('SKILLS', 500, 3)
-        section('DIN 5008 · ONE PAGE', 612, 2)
-        /* footer */
-        g.fillStyle = 'rgba(24,20,40,.4)'
-        g.font = MONO(15)
-        g.fillText('GENERATED BY JOBFLOW AI · MULTI-MODEL AI · VECTOR PDF', 46, 796)
-      }),
-    [],
-  )
-  const tickTex = useMemo(
-    () =>
-      makeTex(128, 128, (g) => {
-        g.clearRect(0, 0, 128, 128)
-        g.fillStyle = VIOLET_D
-        g.beginPath()
-        g.arc(64, 64, 54, 0, Math.PI * 2)
-        g.fill()
-        g.strokeStyle = 'rgba(255,255,255,.75)'
-        g.lineWidth = 6
-        g.lineCap = 'round'
-        g.lineJoin = 'round'
-        g.beginPath()
-        g.moveTo(40, 66)
-        g.lineTo(58, 84)
-        g.lineTo(90, 44)
-        g.stroke()
-      }),
-    [],
-  )
-
   useEffect(
     () => () => {
-      suiteTex.dispose()
-      glow.dispose()
-      chipTex.forEach((c) => c.dispose())
-      scoreTex.dispose()
-      cvTex.dispose()
-      tickTex.dispose()
+      ;[tex.suite, tex.cv, tex.card, tex.shadow, tex.score, ...tex.pills].forEach((x) => x.dispose())
     },
-    [suiteTex, glow, chipTex, scoreTex, cvTex, tickTex],
+    [tex],
   )
+
+  /** repaint the score ring; only runs while the number is changing */
+  const drawScore = (value: number) => {
+    const canvas = tex.score.image as HTMLCanvasElement
+    const g = canvas.getContext('2d')!
+    g.clearRect(0, 0, 256, 256)
+    g.lineCap = 'round'
+    g.lineWidth = 24
+    g.strokeStyle = '#E3E8F0'
+    g.beginPath()
+    g.arc(128, 128, 104, 0, TAU)
+    g.stroke()
+    g.strokeStyle = '#047857'
+    g.beginPath()
+    g.arc(128, 128, 104, -Math.PI / 2, -Math.PI / 2 + (TAU * Math.max(value, 1)) / 100)
+    g.stroke()
+    g.fillStyle = JF.ink
+    g.font = JAK(92, 700)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(String(value), 128, 136)
+    tex.score.needsUpdate = true
+  }
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
@@ -680,289 +533,192 @@ function JobFlowModel({ hovering, pulse, feature }: ModelProps) {
     if (n !== lastPulse.current) {
       lastPulse.current = n
       demo.current = JOBFLOW_DEMO
+      score.current = 0
     }
     if (demo.current > 0) demo.current -= dt
 
-    /* panel feature actions → targeted slices of the choreography */
     const fired = scrollStore.modelAction
     if (fired.n !== lastAct.current) {
       lastAct.current = fired.n
-      if (fired.name && fired.name in act) act[fired.name] = AFDUR[fired.name] ?? 2.5
+      if (fired.name && fired.name in act) {
+        act[fired.name] = AFDUR[fired.name] ?? 2.5
+        if (fired.name === 'score') score.current = 0
+      }
     }
     for (const k in act) if (act[k] > 0) act[k] -= dt
 
     /* ══════════════════════════════════════════════════════════════════
-       the product's real workflow, end to end:
-       0.0–1.1s  CV sheet slides in beside the suite (a live document)
-       1.1–3.3s  workflow rows 01 → 04 light up and tick off one by one
-       3.3–4.6s  the ATS gauge needle sweeps from 38 to 92
-       4.6–5.4s  EXACT / ADJACENT / MISSING chips cascade out
-       Hovering the DIN-templates row also pulls the CV sheet forward.
+       one application, end to end:
+       0.0–1.0s  the CV sheet slides out and is checked line by line
+       1.0–3.0s  each requirement is compared: met, related or missing
+       2.6–4.0s  the match score counts up
+       3.4–5.4s  the application moves from Tailored to Offer
        ══════════════════════════════════════════════════════════════════ */
     const running = demo.current > 0
     const loopT = running ? JOBFLOW_DEMO - demo.current : 0
-    const hoverRow = feature()
-    const cvShow = running || act.doc > 0 || act.pdf > 0 || hoverRow === 2
+    const cvOut = running || act.doc > 0 || act.pdf > 0 || feature() === 2
 
-    /* live CV sheet — slides in from the left while the kit works on it */
+    /* the CV rests half-hidden behind the window and slides out when needed */
     if (cv.current) {
-      const s = damp(cv.current.scale.x, cvShow ? 1 : 0.001, 4.2, dt)
-      cv.current.scale.setScalar(Math.max(s, 0.001))
-      cv.current.visible = s > 0.02
-      cv.current.position.x = damp(cv.current.position.x, cvShow ? -1.74 : -2.42, 4.2, dt)
-      cv.current.rotation.y = damp(cv.current.rotation.y, cvShow ? 0.44 : 0.88, 4.2, dt)
+      const c = cv.current
+      c.position.x = damp(c.position.x, cvOut ? -1.72 : -0.98, 4.2, dt)
+      c.position.y = damp(c.position.y, cvOut ? -0.1 : -0.3, 4.2, dt)
+      c.position.z = damp(c.position.z, cvOut ? 0.36 : -0.16, cvOut ? 3 : 6, dt)
+      c.rotation.y = damp(c.rotation.y, cvOut ? 0.4 : 0.06, 4.2, dt)
+      c.rotation.z = damp(c.rotation.z, cvOut ? -0.02 : 0.07, 4.2, dt)
     }
     if (cvScan.current) {
-      const cyc = (t.current * (act.pdf > 0 ? 1.7 : 1.05)) % 1
-      cvScan.current.position.y = 0.6 - cyc * 1.2
+      const cyc = (t.current * (act.pdf > 0 ? 1.4 : 0.8)) % 1
+      cvScan.current.position.y = 0.66 - cyc * 1.32
       const cm = cvScan.current.material as THREE.MeshBasicMaterial
-      cm.opacity = damp(cm.opacity, cvShow ? 0.42 : 0, 5, dt)
+      cm.opacity = damp(cm.opacity, cvOut ? 0.16 : 0, 5, dt)
     }
 
-    /* workflow rows tick off in order */
-    let rowCount = 0
-    let activeRow = -1
-    if (running && loopT > 1.1) {
-      rowCount = Math.min(4, Math.floor(((loopT - 1.1) / 2.2) * 4) + 1)
-      activeRow = rowCount - 1
-    } else if (act.doc > 0) {
-      rowCount = 3
-      activeRow = 2
-    }
+    /* requirement rows: a soft band walks down while each verdict lands */
+    const pillT = act.chips > 0 ? AFDUR.chips - act.chips : running ? loopT - 1 : Infinity
+    const settled = Math.floor(pillT / JF_PILL_STEP)
+    if (pills.current)
+      pills.current.children.forEach((c, i) => {
+        const s = damp(c.scale.x, i <= settled ? 1 : 0.001, 11, dt)
+        c.scale.setScalar(Math.max(s, 0.001))
+      })
     if (rowHi.current) {
+      const active = settled >= 0 && settled < JF_ROWS.length
       const m = rowHi.current.material as THREE.MeshBasicMaterial
-      m.opacity = damp(m.opacity, activeRow >= 0 ? 0.13 : 0, 6, dt)
-      if (activeRow >= 0)
-        rowHi.current.position.y = damp(rowHi.current.position.y, JOBFLOW_ROW_Y[activeRow], 7, dt)
-    }
-    if (ticks.current)
-      ticks.current.children.forEach((c, i) => {
-        const s = damp(c.scale.x, i < rowCount ? 1 : 0.001, 9, dt)
-        c.scale.setScalar(Math.max(s, 0.001))
-      })
-
-    /* ATS gauge needle sweeps up with the match score */
-    if (needle.current) {
-      const target = (running && loopT > 3.3) || act.score > 0 ? 1.764 : -2.1
-      needle.current.rotation.z = damp(needle.current.rotation.z, target, running ? 5 : 2.2, dt)
+      m.opacity = damp(m.opacity, active ? 0.13 : 0, 7, dt)
+      if (active)
+        rowHi.current.position.y = damp(rowHi.current.position.y, jfY(JF_ROW_PX(settled)), 12, dt)
     }
 
-    /* skill-classification chips fly out at the loop's finale */
-    const show = (running && loopT > 4.5) || act.chips > 0 || hoverRow === 1 ? 1 : 0
-    chipShow.current = damp(chipShow.current, show, show ? 6 : 2.4, dt)
-    if (chips.current)
-      chips.current.children.forEach((c, i) => {
-        const s = THREE.MathUtils.clamp(chipShow.current * 6 - i * 1.4, 0, 1)
-        c.scale.setScalar(Math.max(s, 0.001))
-        const pos = c.position
-        pos.x = damp(pos.x, 1.92 - i * 0.34, 5, dt)
-        pos.y = damp(
-          pos.y,
-          0.52 - i * 0.5 + (show ? Math.sin(t.current * 2.4 + i) * 0.03 : 0),
-          5,
-          dt,
-        )
-      })
+    /* match score */
+    const counting = !running || loopT > 2.6
+    if (counting) score.current = damp(score.current, JF_SCORE, 2.6, dt)
+    const shownScore = Math.round(score.current)
+    if (shownScore !== drawnScore.current) {
+      drawnScore.current = shownScore
+      drawScore(shownScore)
+    }
+    if (gauge.current) {
+      const pop = act.score > 0 || (running && loopT > 2.6 && loopT < 4) ? 1.12 : 1
+      gauge.current.scale.setScalar(damp(gauge.current.scale.x, pop, 7, dt))
+    }
 
-    /* app-window parallax + float */
+    /* the application card walks the four stages, then goes back to the start */
+    if (card.current) {
+      const u =
+        act.kanban > 0
+          ? (AFDUR.kanban - act.kanban) / (AFDUR.kanban - 0.5)
+          : running
+            ? (loopT - 3.4) / 1.6
+            : 0
+      const col = Math.min(3, Math.max(0, Math.floor(u * 4)))
+      const c = card.current
+      c.position.x = damp(c.position.x, jfX(JF_COL_PX(col)), 10, dt)
+      const travel = Math.abs(jfX(JF_COL_PX(col)) - c.position.x)
+      c.position.z = 0.056 + Math.min(travel, 0.3) * 0.5
+      c.rotation.z = damp(c.rotation.z, travel > 0.05 ? -0.07 : 0, 9, dt)
+    }
+
+    /* Download PDF: a press, then the sheet comes out */
+    if (button.current) {
+      const m = button.current.material as THREE.MeshBasicMaterial
+      m.opacity = damp(m.opacity, act.pdf > 2.6 ? 0.45 : 0, 10, dt)
+    }
+
+    /* window parallax + float */
     const p = scrollStore.pointerLerped
     const amp = useUI.getState().workFocusOpen ? 0.3 : 0.12
     const hov = hovering.current ? 1.35 : 1
     if (panel.current) {
       panel.current.rotation.y = damp(panel.current.rotation.y, reduced() ? 0 : p.x * amp * hov, 3.2, dt)
       panel.current.rotation.x = damp(panel.current.rotation.x, reduced() ? 0 : -p.y * amp * 0.55 * hov, 3.2, dt)
-      panel.current.position.y = Math.sin(t.current * 0.8) * 0.05
+      panel.current.position.y = reduced() ? 0 : Math.sin(t.current * 0.8) * 0.05
     }
 
-    /* ATS scan beam — sweeps; faster when hovered / demoing / doc actions */
+    /* reading the job ad: a band passes over the advert while the app works */
     if (scan.current) {
-      const scanning =
-        hovering.current || running || act.doc > 0 || act.pdf > 0
-      const speed = scanning ? 1.5 : 0.5
-      const cyc = (t.current * speed) % 1
-      scan.current.position.y = 1.42 - cyc * 2.84
+      const cyc = (t.current * 0.55) % 1
+      scan.current.position.y = jfY(180 + cyc * 268)
       const sm = scan.current.material as THREE.MeshBasicMaterial
-      sm.opacity =
-        0.16 + (running ? 0.14 : 0) + (act.doc > 0 || act.pdf > 0 ? 0.12 : 0) + (hovering.current ? 0.08 : 0)
-    }
-
-    /* ATS gauge — fixed to the application face; only the needle moves */
-    if (badge.current) {
-      const pop =
-        (running && loopT > 3.3) || act.score > 0 ? 1 + Math.abs(Math.sin(t.current * 5)) * 0.1 : 1
-      badge.current.scale.setScalar(pop * (1 + (hovering.current ? 0.03 : 0)))
-    }
-
-    /* kanban highlight — walks the four columns while the board is in use */
-    if (kanban.current) {
-      const hi = kanban.current.children[0] as THREE.Mesh | undefined
-      if (hi) {
-        const kbActive = act.kanban > 0 || (running && loopT > 4.15)
-        const u =
-          act.kanban > 0
-            ? THREE.MathUtils.clamp((2.65 - act.kanban) / 2.65, 0, 1)
-            : THREE.MathUtils.clamp((loopT - 4.15) / 1.25, 0, 1)
-        const idx = Math.min(3, Math.floor(u * 4))
-        hi.position.x = damp(hi.position.x, JOBFLOW_COL_X[idx], 9, dt)
-        const hm = hi.material as THREE.MeshBasicMaterial
-        hm.opacity = damp(hm.opacity, kbActive ? 0.24 : 0, 6, dt)
-      }
+      sm.opacity = damp(sm.opacity, running || hovering.current ? 0.12 : 0, 5, dt)
     }
   })
 
   return (
     <group>
-      {/* violet ambient halo behind the suite window (site's glow) */}
-      <mesh position={[0, 0, -0.09]}>
-        <planeGeometry args={[3.7, 4.5]} />
-        <meshBasicMaterial
-          map={glow}
-          transparent
-          opacity={0.5}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
-        />
+      {/* soft shadow: lifts the white window off a light page */}
+      <mesh position={[0, -0.22, -0.3]}>
+        <planeGeometry args={[3.3, 4.2]} />
+        <meshBasicMaterial map={tex.shadow} transparent opacity={0.6} depthWrite={false} toneMapped={false} />
       </mesh>
 
+      {/* the CV sheet */}
+      <group ref={cv} position={[-0.98, -0.3, -0.16]} rotation={[0, 0.06, 0.07]}>
+        <RoundedBox args={[1.12, 1.5, 0.024]} radius={0.012} smoothness={3}>
+          <meshBasicMaterial color="#D9DEE8" toneMapped={false} />
+        </RoundedBox>
+        <mesh position={[0, 0, 0.016]}>
+          <planeGeometry args={[1.1, 1.48]} />
+          <meshBasicMaterial map={tex.cv} color={JF_SHADE} toneMapped={false} />
+        </mesh>
+        <mesh ref={cvScan} position={[0, 0.66, 0.021]}>
+          <planeGeometry args={[1.1, 0.14]} />
+          <meshBasicMaterial color={JF.indigo} transparent opacity={0} depthWrite={false} toneMapped={false} />
+        </mesh>
+      </group>
+
       <group ref={panel}>
-        <RoundedBox args={[2.3, 3.15, 0.07]} radius={0.07} smoothness={4}>
-          <meshStandardMaterial color="#151128" roughness={0.32} metalness={0.4} envMapIntensity={1.05} />
+        <RoundedBox args={[JF_W + 0.05, JF_H + 0.05, 0.08]} radius={0.04} smoothness={4}>
+          <meshBasicMaterial color="#C9CFEA" toneMapped={false} />
         </RoundedBox>
         <mesh position={[0, 0, 0.043]}>
-          <planeGeometry args={[2.2, 3.05]} />
-          <meshBasicMaterial map={suiteTex} toneMapped={false} transparent />
+          <planeGeometry args={[JF_W, JF_H]} />
+          <meshBasicMaterial map={tex.suite} color={JF_SHADE} toneMapped={false} />
         </mesh>
-        <mesh ref={scan} position={[0, 0, 0.05]}>
-          <planeGeometry args={[2.2, 0.3]} />
-          <meshBasicMaterial
-            color={VIOLET}
-            transparent
-            opacity={0.18}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            toneMapped={false}
-          />
+        <mesh ref={scan} position={[0, jfY(180), 0.048]}>
+          <planeGeometry args={[jfS(906), 0.14]} />
+          <meshBasicMaterial color={JF.indigo} transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
-        {/* live workflow-row highlight band — walks 01 → 04 */}
-        <mesh ref={rowHi} position={[-0.02, JOBFLOW_ROW_Y[0], 0.052]}>
-          <planeGeometry args={[1.9, 0.37]} />
-          <meshBasicMaterial
-            color={VIOLET}
-            transparent
-            opacity={0}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            toneMapped={false}
-          />
+        <mesh ref={rowHi} position={[0, jfY(JF_ROW_PX(0)), 0.049]}>
+          <planeGeometry args={[jfS(906), jfS(80)]} />
+          <meshBasicMaterial color={JF.indigo} transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
-        {/* step-complete tick badges (the row's step is done) */}
-        <group ref={ticks}>
-          {JOBFLOW_ROW_Y.map((y, i) => (
-            <mesh key={i} position={[0.26, y, 0.056]} scale={0.001}>
-              <planeGeometry args={[0.13, 0.13]} />
-              <meshBasicMaterial map={tickTex} transparent toneMapped={false} depthWrite={false} />
+
+        {/* verdict per requirement */}
+        <group ref={pills}>
+          {JF_ROWS.map((row, i) => (
+            <mesh key={row.need} position={[jfX(JF_PILL_X), jfY(JF_ROW_PX(i)), 0.053]}>
+              <planeGeometry args={[jfS(166), jfS(58)]} />
+              <meshBasicMaterial map={tex.pills[i]} color={JF_SHADE} transparent toneMapped={false} depthWrite={false} />
             </mesh>
           ))}
         </group>
 
-        {/* ATS match gauge — embedded on the application, no independent spin */}
-        <group ref={badge} position={[JOBFLOW_GAUGE[0], JOBFLOW_GAUGE[1], 0.055]}>
+        {/* match score */}
+        <group ref={gauge} position={[jfX(JF_GAUGE_PX[0]), jfY(JF_GAUGE_PX[1]), 0.054]}>
           <mesh>
-            <torusGeometry args={[0.3, 0.032, 12, 40]} />
-            <meshBasicMaterial color={VIOLET} toneMapped={false} />
-          </mesh>
-          <mesh position={[0, 0, 0.006]}>
-            <circleGeometry args={[0.27, 36]} />
-            <meshBasicMaterial map={scoreTex} transparent toneMapped={false} alphaTest={0.02} />
-          </mesh>
-        </group>
-        {/* the gauge's needle — driven by the ATS score sweep */}
-        <group
-          ref={needle}
-          position={[JOBFLOW_GAUGE[0], JOBFLOW_GAUGE[1], 0.075]}
-          rotation={[0, 0, -2.1]}
-        >
-          <mesh position={[0, 0.095, 0]}>
-            <boxGeometry args={[0.016, 0.19, 0.012]} />
-            <meshBasicMaterial color={TXT} toneMapped={false} />
-          </mesh>
-          <mesh>
-            <circleGeometry args={[0.026, 16]} />
-            <meshBasicMaterial color={VIOLET} toneMapped={false} />
+            <planeGeometry args={[jfS(124), jfS(124)]} />
+            <meshBasicMaterial map={tex.score} color={JF_SHADE} transparent toneMapped={false} depthWrite={false} />
           </mesh>
         </group>
 
-        {/* the mini kanban board is painted into the app; this glow walks its columns */}
-        <group ref={kanban} position={[0, JOBFLOW_BOARD_Y, 0.056]}>
-          <mesh position={[JOBFLOW_COL_X[0], 0, 0]}>
-            <planeGeometry args={[0.42, 0.34]} />
-            <meshBasicMaterial
-              color={VIOLET}
-              transparent
-              opacity={0}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-              toneMapped={false}
-            />
-          </mesh>
-        </group>
-
-        {/* app-face locators ride with the panel tilt, so the ring cannot drift
-            off the gauge / board / PDF badge when the pointer moves */}
-        <HotspotRing
-          color={VIOLET}
-          anchors={JOBFLOW_ANCHORS}
-          only={[0, 3, 4]}
-          feature={feature}
-        />
-      </group>
-
-      {/* live CV sheet — the suite's actual output, scanned in place */}
-      <group
-        ref={cv}
-        position={[-2.42, -0.12, 0.34]}
-        rotation={[0, 0.88, -0.03]}
-        scale={0.001}
-        visible={false}
-      >
-        <RoundedBox args={[1.04, 1.4, 0.024]} radius={0.03} smoothness={3}>
-          <meshStandardMaterial color="#F7F3E8" roughness={0.62} metalness={0.02} envMapIntensity={0.5} />
-        </RoundedBox>
-        <mesh position={[0, 0, 0.016]}>
-          <planeGeometry args={[0.99, 1.35]} />
-          <meshBasicMaterial map={cvTex} toneMapped={false} />
+        {/* the application itself, moving through the pipeline */}
+        <mesh ref={card} position={[jfX(JF_COL_PX(0)), jfY(JF_CARD_PX - 8), 0.056]}>
+          <planeGeometry args={[jfS(196), jfS(125)]} />
+          <meshBasicMaterial map={tex.card} color={JF_SHADE} transparent toneMapped={false} depthWrite={false} />
         </mesh>
-        <mesh ref={cvScan} position={[0, 0.6, 0.021]}>
-          <planeGeometry args={[1.02, 0.16]} />
-          <meshBasicMaterial
-            color={VIOLET}
-            transparent
-            opacity={0}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            toneMapped={false}
-          />
+
+        <mesh ref={button} position={[jfX(JF_BUTTON_PX[0]), jfY(JF_BUTTON_PX[1]), 0.05]}>
+          <planeGeometry args={[jfS(352), jfS(92)]} />
+          <meshBasicMaterial color="#FFFFFF" transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
+
+        {/* these rings tilt with the window, so they cannot drift off their part */}
+        <HotspotRing color={JF.indigo} solid anchors={JOBFLOW_ANCHORS} only={[0, 1, 3, 4]} feature={feature} />
       </group>
 
-      {/* skill-classification chips (fly out on demo) */}
-      <group ref={chips}>
-        {[0, 1, 2].map((i) => (
-          <mesh key={i} position={[1.92 - i * 0.34, 0.52 - i * 0.5, 0.14]} scale={0.001}>
-            <planeGeometry args={[0.64, 0.21]} />
-            <meshBasicMaterial map={chipTex[i]} transparent toneMapped={false} depthWrite={false} />
-          </mesh>
-        ))}
-      </group>
-
-      {/* external locators (chips + CV sheet) stay in the un-tilted root space */}
-      <HotspotRing
-        color={VIOLET}
-        anchors={JOBFLOW_ANCHORS}
-        only={[1, 2]}
-        feature={feature}
-      />
+      {/* the CV sheet has its own space */}
+      <HotspotRing color={JF.indigo} solid anchors={JOBFLOW_ANCHORS} only={[2]} feature={feature} />
     </group>
   )
 }
@@ -1001,7 +757,7 @@ const CD = {
 /* the live app sets Outfit; Plus Jakarta Sans (bundled here) is the closest
    rounded geometric fallback */
 const OUT = (px: number, w = 600) =>
-  `${w} ${px}px "Outfit", "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif`
+  `${w} ${px}px "Outfit", "Plus Jakarta Sans Variable", "Plus Jakarta Sans Variable", system-ui, sans-serif`
 
 /* the live board: a valid 30-given puzzle in the real board's style */
 const PUZZLE_ROWS = [
@@ -3328,7 +3084,6 @@ function NapTripModel({ hovering, pulse, feature }: ModelProps) {
 
 
 /* ================================================================= ring stage */
-const TAU = Math.PI * 2
 const STEP = (Math.PI * 2) / PROJECTS.length
 const DEPTH = 6.0
 const TILT = 0.42
@@ -3339,6 +3094,20 @@ const wrapPi = (x: number) => {
 const smoothstep = (a: number, b: number, x: number) => {
   const k = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1)
   return k * k * (3 - 2 * k)
+}
+
+/* hero line-up: x offset and scale per object, inside `scrollStore.heroStage` */
+const HERO_POSE = {
+  wide: [
+    { x: 0.02, z: 0, s: 1 },
+    { x: 0.35, z: -0.2, s: 0.94 },
+    { x: -0.33, z: -0.2, s: 0.94 },
+  ],
+  narrow: [
+    { x: 0, z: 0.4, s: 1 },
+    { x: 0.32, z: -0.6, s: 0.56 },
+    { x: -0.35, z: -0.6, s: 0.66 },
+  ],
 }
 
 const MODELS = [JobFlowModel, CodokuModel, NapTripModel]
@@ -3358,6 +3127,7 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
   const hover = useRef(false)
   const bob = useRef(0)
   const focusK = useRef(0)
+  const wasHero = useRef<boolean | null>(null)
   const w = useMemo(() => new THREE.Vector3(), [])
   const sphere = useMemo(() => new THREE.Sphere(new THREE.Vector3(), 1), [])
 
@@ -3382,8 +3152,14 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
     focusK.current = damp(focusK.current, focusing ? 1 : 0, 3.4, dt)
     const focus = focusK.current
 
+    /* hero ⇄ ring: cut to the new place (`appear` restarts at the same moment) */
+    const stage = scrollStore.heroStage
+    const hero = stage.active
+    const cut = wasHero.current !== hero
+    wasHero.current = hero
+
     /* turntable integration — idle drift, settle-snap (was the slab carousel) */
-    if (!car.dragging) {
+    if (!car.dragging && !hero) {
       const idle = car.interacted || reduced() ? 0 : 0.035
       car.spin = damp(car.spin, idle, 0.8, dt)
       const tweening = gsap.isTweening(car)
@@ -3392,7 +3168,7 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
         car.angle = damp(car.angle, snapped, 2.2, dt)
       }
     }
-    car.angle += car.spin * dt
+    if (!hero) car.angle += car.spin * dt
 
     /* ring-wide pointer tilt + ambient breathing.
        portrait: lift the whole ring into the free upper half so the bottom
@@ -3410,7 +3186,7 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
     g.rotation.x = damp(g.rotation.x, reduce ? 0 : -p.y * 0.035, 3, dt)
     g.position.y = damp(
       g.position.y,
-      (reduce ? 0 : Math.sin(bob.current) * 0.03) + (portrait ? 0.55 : -0.32),
+      (reduce ? 0 : Math.sin(bob.current) * 0.03) + (portrait ? 0.55 : 0.04),
       3,
       dt,
     )
@@ -3423,7 +3199,7 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
     const vw = vwPortrait
     const vh = vhPortrait
     const fit = THREE.MathUtils.clamp((halfW * 0.8) / 2.55, 0.48, 1.05)
-    const spreadX = THREE.MathUtils.clamp(halfW * 0.66, 4.6, 7.6)
+    const spreadX = THREE.MathUtils.clamp(halfW * 0.84, 4.6, 7.6)
 
     /* drag-rotate inertia + zoom (fed by FeaturedWork while in focus mode) */
     if (focus > 0.55) {
@@ -3463,6 +3239,29 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
     for (let i = 0; i < PROJECTS.length; i += 1) {
       const slot = slots.current[i]
       if (!slot) continue
+      if (hero) {
+        /* small, above the headline, and scrolling away with it like any other
+           part of the page: the DOM measures the free area, this fills it */
+        const perPx = (halfH * 2) / vh
+        const pose = (stage.w < 640 ? HERO_POSE.narrow : HERO_POSE.wide)[i]
+        const size = Math.min((stage.h * perPx) / 3.7, (stage.w * perPx) / (stage.w < 640 ? 6.4 : 11))
+        const x = (stage.x + stage.w * (0.5 + pose.x) - vw / 2) * perPx
+        const y = (vh / 2 - (stage.y + stage.h / 2 - scrollStore.scrollY)) * perPx
+        const float = reduce ? 0 : Math.sin(bob.current * 1.1 + i * 2.1) * 0.03
+        slot.position.set(
+          cam.position.x + x,
+          cam.position.y + y - g.position.y + float,
+          pose.z * size,
+        )
+        slot.scale.setScalar(size * pose.s * (0.85 + 0.15 * appear.current))
+        slot.rotation.set(0, (reduce ? 0 : p.x * 0.12) - pose.x * 0.7, 0)
+        slot.visible = appear.current > 0.05 && stage.h > 130
+        continue
+      }
+      if (cut) {
+        slot.position.set((wrapPi(i * STEP + car.angle) / Math.PI) * spreadX, 0, -DEPTH)
+        slot.scale.setScalar(0.001)
+      }
       const isFocusSlot = focusing && i === focusIdx
       /* non-focused objects recede out of the frame while one is expanded */
       const wantPresence = focusing && i !== focusIdx ? 0 : 1
@@ -3532,7 +3331,7 @@ export function ProjectModels({ appear }: { appear: MutableRefObject<number> }) 
       const slot = slots.current[i]
       const rect = scrollStore.slotRects[i]
       rect.ok = false
-      if (!slot || !slot.visible) continue
+      if (!slot || !slot.visible || hero) continue
       slot.getWorldPosition(w)
       const dist = Math.max(cam.position.distanceTo(w), 0.001)
       /* only the object the user can sensibly act on raycasts: the fronted

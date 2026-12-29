@@ -1,33 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { useUI, type CursorVariant } from '../../store/store'
-
-const RING_SIZE: Record<CursorVariant, number> = {
-  default: 40,
-  magnetic: 56,
-  view: 92,
-  play: 96,
-  drag: 84,
-  locate: 60,
-}
 
 /**
- * Dual-layer spring cursor:
- *  - dot:    razor-sharp 6px precision dot, glued to the pointer
- *  - ring:   elastic outer ring that expands + fills and can display
- *            contextual labels (VIEW / PLAY / DRAG)
+ * Label disc that replaces the pointer over the 3D objects ("Drag", "Grab"),
+ * because nothing else tells you they can be moved. Everywhere else the
+ * visitor keeps their normal system cursor.
  *
- * Annotation sources: any element with `data-cursor` receives the ring
- * context and `data-cursor-variant` selects the ring behavior.
+ * An element opts in with a non-empty `data-cursor`; the value is the label.
+ * It is read on every move, since what is under the pointer can change while
+ * the element stays the same.
  */
 export default function CustomCursor() {
-  const dotRef = useRef<HTMLDivElement>(null)
-  const ringRef = useRef<HTMLDivElement>(null)
-
-  /* Touch + pen devices get the native pointer. The fake cursor only exists
-     where a mouse can actually move it — it used to render frozen in place
-     on mobile (motion hook bails early, elements stayed). */
+  const discRef = useRef<HTMLDivElement>(null)
   const [isFine, setIsFine] = useState(() => window.matchMedia('(pointer: fine)').matches)
+  const [label, setLabel] = useState('')
 
   useEffect(() => {
     const mq = window.matchMedia('(pointer: fine)')
@@ -36,95 +22,44 @@ export default function CustomCursor() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  const cursor = useUI((s) => s.cursor)
-  const setCursor = useUI((s) => s.setCursor)
-  const resetCursor = useUI((s) => s.resetCursor)
-
-  /* Movement — quickTo spring chains */
   useEffect(() => {
-    if (!window.matchMedia('(pointer: fine)').matches) return
-    const dot = dotRef.current
-    const ring = ringRef.current
-    if (!dot || !ring) return
-
-    gsap.set([dot, ring], { xPercent: -50, yPercent: -50, x: -200, y: -200 })
-
-    const dotX = gsap.quickTo(dot, 'x', { duration: 0.12, ease: 'power3' })
-    const dotY = gsap.quickTo(dot, 'y', { duration: 0.12, ease: 'power3' })
-    const ringX = gsap.quickTo(ring, 'x', { duration: 0.45, ease: 'power3' })
-    const ringY = gsap.quickTo(ring, 'y', { duration: 0.45, ease: 'power3' })
+    const disc = discRef.current
+    if (!isFine || !disc) return
+    gsap.set(disc, { xPercent: -50, yPercent: -50, x: -200, y: -200 })
+    const x = gsap.quickTo(disc, 'x', { duration: 0.12, ease: 'power3' })
+    const y = gsap.quickTo(disc, 'y', { duration: 0.12, ease: 'power3' })
 
     const onMove = (e: PointerEvent) => {
-      dotX(e.clientX)
-      dotY(e.clientY)
-      ringX(e.clientX)
-      ringY(e.clientY)
+      x(e.clientX)
+      y(e.clientY)
+      /* mid-drag the pointer is captured elsewhere: keep the current label */
+      if (e.buttons) return
+      const target = (e.target as Element | null)?.closest?.('[data-cursor]')
+      setLabel(target?.getAttribute('data-cursor') ?? '')
     }
-
-    /* Contextual hover annotation via event delegation */
-    const onOver = (e: MouseEvent) => {
-      const annotated = (e.target as HTMLElement | null)?.closest?.(
-        '[data-cursor]',
-      ) as HTMLElement | null
-      if (annotated) {
-        const label = annotated.getAttribute('data-cursor') ?? ''
-        const variant = (annotated.getAttribute('data-cursor-variant') ?? 'magnetic') as CursorVariant
-        setCursor(label, variant)
-      } else {
-        resetCursor()
-      }
-    }
-
-    const onDown = () => gsap.to(dot, { scale: 0.5, duration: 0.2 })
-    const onUp = () => gsap.to(dot, { scale: 1, duration: 0.35, ease: 'back.out(2.4)' })
-
+    /* shrink to a dot while holding something, so it doesn't hide the object */
+    const onPress = () => disc.toggleAttribute('data-pressed', true)
+    const onRelease = () => disc.toggleAttribute('data-pressed', false)
+    const onLeave = () => setLabel('')
     window.addEventListener('pointermove', onMove, { passive: true })
-    window.addEventListener('mouseover', onOver, true)
-    window.addEventListener('pointerdown', onDown)
-    window.addEventListener('pointerup', onUp)
-
+    window.addEventListener('pointerdown', onPress)
+    window.addEventListener('pointerup', onRelease)
+    window.addEventListener('pointercancel', onRelease)
+    document.documentElement.addEventListener('pointerleave', onLeave)
     return () => {
       window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('mouseover', onOver, true)
-      window.removeEventListener('pointerdown', onDown)
-      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointerdown', onPress)
+      window.removeEventListener('pointerup', onRelease)
+      window.removeEventListener('pointercancel', onRelease)
+      document.documentElement.removeEventListener('pointerleave', onLeave)
     }
-  }, [setCursor, resetCursor])
-
-  /* Ring morph on state change */
-  useEffect(() => {
-    if (!isFine) return
-    const ring = ringRef.current
-    if (!ring) return
-    const size = RING_SIZE[cursor.variant]
-    gsap.to(ring, {
-      width: size,
-      height: size,
-      duration: 0.5,
-      ease: 'back.out(1.7)',
-    })
-  }, [cursor.variant, isFine])
+  }, [isFine])
 
   if (!isFine) return null
 
   return (
-    <div className="no-select" aria-hidden>
-      <div
-        ref={ringRef}
-        className={`cursor-root cursor-ring ${cursor.variant === 'view' || cursor.variant === 'play' || cursor.variant === 'drag' || cursor.variant === 'locate' ? 'is-filled' : ''}`}
-      >
-        <span className="cursor-ring-label">{cursor.label}</span>
-      </div>
-      <div ref={dotRef} className="cursor-root">
-        <div
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: '9999px',
-            background: 'var(--c-accent)',
-          }}
-        />
-      </div>
+    <div ref={discRef} aria-hidden className="cursor-disc no-select">
+      <span data-shown={label ? '' : undefined}>{label}</span>
     </div>
   )
 }

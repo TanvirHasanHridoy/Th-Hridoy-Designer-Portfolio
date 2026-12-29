@@ -1,25 +1,9 @@
 import { create } from 'zustand'
+import { systemTheme } from '../utils/theme'
 
 export type ThemeMode = 'light' | 'dark'
 
-export type CursorVariant =
-  | 'default' // small ring, no label
-  | 'magnetic' // medium ring, no label
-  | 'view' // filled accent disc + label (VIEW CASE)
-  | 'play' // filled accent disc + label (PLAY REEL)
-  | 'drag' // filled accent disc + label (DRAG / THROW)
-  | 'locate' // compact filled disc + label (LOCATE)
-
-export interface CursorState {
-  label: string
-  variant: CursorVariant
-}
-
 interface UIState {
-  /** Preloader has finished and the site is unlocked */
-  ready: boolean
-  setReady: (v: boolean) => void
-
   /** WebGL could not start — the page runs text-only */
   sceneFailed: boolean
   setSceneFailed: (v: boolean) => void
@@ -66,20 +50,9 @@ interface UIState {
   openFocus: (i: number) => void
   /** Leave focus mode (object docks back into the ring) */
   closeFocus: () => void
-
-  cursor: CursorState
-  setCursor: (label: string, variant: CursorVariant) => void
-  resetCursor: () => void
-
-  /** 0 → 1 overall page load progress used by the preloader counter */
-  loadProgress: number
-  setLoadProgress: (v: number) => void
 }
 
 export const useUI = create<UIState>((set) => ({
-  ready: false,
-  setReady: (v) => set({ ready: v }),
-
   sceneFailed: false,
   setSceneFailed: (v) => set({ sceneFailed: v }),
 
@@ -89,7 +62,7 @@ export const useUI = create<UIState>((set) => ({
   soundOn: false,
   setSoundOn: (v) => set({ soundOn: v }),
 
-  theme: 'light',
+  theme: systemTheme(),
   setTheme: (v) => set({ theme: v }),
 
   pitActive: false,
@@ -121,23 +94,6 @@ export const useUI = create<UIState>((set) => ({
     set((s) =>
       s.workFocusOpen ? { workFocusOpen: false, workFocusIndex: null } : s,
     ),
-
-  cursor: { label: '', variant: 'default' },
-  setCursor: (label, variant) =>
-    set((s) =>
-      s.cursor.label === label && s.cursor.variant === variant
-        ? s
-        : { cursor: { label, variant } },
-    ),
-  resetCursor: () =>
-    set((s) =>
-      s.cursor.label === '' && s.cursor.variant === 'default'
-        ? s
-        : { cursor: { label: '', variant: 'default' } },
-    ),
-
-  loadProgress: 0,
-  setLoadProgress: (v) => set({ loadProgress: v }),
 }))
 
 /* DEV ONLY: console access for browser QA */

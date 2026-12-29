@@ -11,7 +11,6 @@ export type SoundCue =
   | 'locate'
   | 'run'
   | 'model'
-  | 'blob'
   | 'impact'
   | 'open'
   | 'close'
@@ -19,7 +18,7 @@ export type SoundCue =
   | 'enable'
 
 export interface CueOptions {
-  /** 0 → 1; used by blob / impact cues for a soft dynamic response. */
+  /** 0 → 1; used by the impact cue for a soft dynamic response. */
   intensity?: number
   /** -1 → 1 stereo placement. */
   pan?: number
@@ -145,7 +144,7 @@ export class SoundEngine {
 
     const now = performance.now()
     const throttle =
-      name === 'hover' ? 55 : name === 'locate' ? 80 : name === 'impact' ? 70 : name === 'blob' ? 700 : 0
+      name === 'hover' ? 55 : name === 'locate' ? 80 : name === 'impact' ? 70 : 0
     if (now - (this.lastCue.get(name) ?? 0) < throttle) return
     this.lastCue.set(name, now)
 
@@ -178,13 +177,6 @@ export class SoundEngine {
         this.tone({ freq: 174.61, endFreq: 130.81, type: 'triangle', gain: 0.018, decay: 0.18 })
         this.hiss({ gain: 0.012, decay: 0.12, filter: { type: 'bandpass', freq: 900, q: 0.8 }, pan: 0.08 })
         break
-      case 'blob': {
-        const gain = 0.018 + intensity * 0.026
-        this.tone({ freq: 220, endFreq: 105, gain, decay: 0.38, pan: 0.08 })
-        this.tone({ freq: 330, endFreq: 176, type: 'triangle', gain: gain * 0.5, delay: 0.035, decay: 0.33, pan: -0.1 })
-        this.hiss({ gain: 0.008 + intensity * 0.01, decay: 0.22, filter: { type: 'lowpass', freq: 700 } })
-        break
-      }
       case 'impact': {
         const gain = 0.014 + intensity * 0.024
         this.tone({ freq: 104, endFreq: 48, gain, decay: 0.2, pan })

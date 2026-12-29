@@ -143,8 +143,6 @@ export default function MenuOverlay() {
                 }}
                 href={item.target}
                 data-menu-item
-                data-cursor-variant="magnetic"
-                data-cursor=""
                 onClick={(e) => {
                   e.preventDefault()
                   onNavigate(item.target)
@@ -168,7 +166,7 @@ export default function MenuOverlay() {
         </nav>
 
         <div className="mt-6 flex items-center justify-between border-t border-line pt-4">
-          <span className="eyebrow">Chemnitz · Germany</span>
+          <span className="eyebrow">Chemnitz, Germany</span>
           <div className="flex items-center gap-1.5">
             {SOCIALS.map((social) => (
               <a
@@ -176,8 +174,6 @@ export default function MenuOverlay() {
                 href={social.href}
                 target="_blank"
                 rel="noreferrer"
-                data-cursor-variant="magnetic"
-                data-cursor={social.label === 'GitHub' ? 'GIT' : undefined}
                 aria-label={social.label}
                 className="grid size-9 place-items-center rounded-full border border-line text-muted transition-colors duration-300 hover:border-accent hover:text-accent-ink"
               >
